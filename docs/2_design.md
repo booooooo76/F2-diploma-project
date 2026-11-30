@@ -111,60 +111,84 @@ flowchart TB
 
 ### 2.2.2 Рівень 2. Container
 
+Діаграму контейнерів подано двома рисунками, щоб зв’язки не перетиналися: рисунок 2.2 показує обробку запитів клієнтів, рисунок 2.3 — асинхронний контур розпізнавання зображень і подієвої гейміфікації. Номери на стрілках рисунка 2.3 задають порядок кроків.
+
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 30, "rankSpacing": 110}}}%%
-flowchart LR
-  reader(["<b>Читач</b><br/>[Person]<br/><br/>Веде бібліотеку, фіксує<br/>читання, сканує полиці"])
-  admin(["<b>Адміністратор</b><br/>[Person]<br/><br/>Налаштовує правила<br/>гейміфікації"])
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%
+flowchart TB
+  reader(["<b>Читач</b><br/>[Person]"])
+  admin(["<b>Адміністратор</b><br/>[Person]"])
 
   subgraph bookoff["BookOff [Software System]"]
-    direction LR
-    spa["<b>Вебклієнт</b><br/>[Container: Vue 3, TypeScript]<br/><br/>SPA: бібліотека, статистика,<br/>сканер, нотатки, адмін-розділ"]
-    mobile["<b>Android-клієнт</b><br/>[Container: Capacitor]<br/><br/>Та сама SPA у нативній<br/>оболонці; камера, штрихкод"]
-    proxy["<b>Reverse Proxy</b><br/>[Container: Caddy 2]<br/><br/>TLS, HSTS, CORS,<br/>маршрутизація /api/v1"]
-    api["<b>API-застосунок</b><br/>[Container: Python, FastAPI]<br/><br/>Модульний моноліт: identity, catalog, library,<br/>scanner, reading, notes, gamification"]
-    worker["<b>Scanner Worker</b><br/>[Container: Celery, PaddleOCR]<br/><br/>Розпізнавання корінців<br/>і пошук кандидатів"]
-    relay["<b>Outbox Relay</b><br/>[Container: Python]<br/><br/>Публікує події<br/>з outbox у Kafka"]
-    consumer["<b>Gamification Consumer</b><br/>[Container: Python, aiokafka]<br/><br/>Ідемпотентне нарахування,<br/>CQRS-проєкції, щоденна<br/>перевірка серій"]
-    s3[("<b>Сховище зображень</b><br/>[Container: MinIO]<br/><br/>Фото полиць,<br/>видалення через 24 год")]
-    redis[("<b>Redis</b><br/>[Container: Redis 7]<br/><br/>Черга Celery, кеш,<br/>ліміти, ключі ідемпотентності")]
-    pg[("<b>PostgreSQL</b><br/>[Container: PostgreSQL 16]<br/><br/>Схема на модуль,<br/>outbox, проєкції")]
-    kafka[("<b>Apache Kafka</b><br/>[Container: KRaft, 1 брокер]<br/><br/>Журнал доменних<br/>подій, DLQ")]
-    mon["<b>Моніторинг</b><br/>[Container: OTel Collector,<br/>Prometheus, Grafana]<br/><br/>Метрики, траси, сповіщення"]
+    spa["<b>Вебклієнт</b><br/>[Container: Vue 3, TypeScript]"]
+    mobile["<b>Android-клієнт</b><br/>[Container: Capacitor]"]
+    proxy["<b>Reverse Proxy</b><br/>[Container: Caddy 2]<br/><br/>TLS, HSTS, CORS"]
+    api["<b>API-застосунок</b><br/>[Container: Python, FastAPI]<br/><br/>identity, catalog, library, scanner,<br/>reading, notes, gamification"]
+    s3[("<b>MinIO</b><br/>[Container]<br/>Фото")]
+    redis[("<b>Redis 7</b><br/>[Container]<br/>Кеш, ліміти, черга")]
+    pg[("<b>PostgreSQL 16</b><br/>[Container]<br/>Дані модулів + outbox")]
   end
+  bib["<b>Google Books API,<br/>Open Library API</b><br/>[Software System]"]
+  mon["<b>Моніторинг</b><br/>[Container: OTel Collector,<br/>Prometheus, Grafana]"]
 
-  bib["<b>Google Books API,<br/>Open Library API</b><br/>[Software System]<br/><br/>Бібліографічні метадані"]
-
-  reader -. "Використовує<br/>[HTTPS]" .-> spa
-  reader -. "Використовує<br/>[Android]" .-> mobile
-  admin -. "Адмін-розділ<br/>[HTTPS]" .-> spa
-  spa -. "Виклики API<br/>[REST / HTTPS]" .-> proxy
-  mobile -. "Виклики API<br/>[REST / HTTPS]" .-> proxy
-  proxy -. "Проксіювання<br/>[HTTP / TCP 8000]" .-> api
-  api -. "Дані модулів + outbox<br/>[SQL / TCP 5432]" .-> pg
-  api -. "Задачі, кеш, ліміти<br/>[RESP / TCP 6379]" .-> redis
-  api -. "Запис фото<br/>[S3 API / HTTP]" .-> s3
+  reader -. "HTTPS" .-> spa
+  reader -. "Android" .-> mobile
+  admin -. "HTTPS" .-> spa
+  spa -. "REST / HTTPS" .-> proxy
+  mobile -. "REST / HTTPS" .-> proxy
+  proxy -. "HTTP :8000" .-> api
+  api -. "Запис фото<br/>[S3 API]" .-> s3
+  api -. "Кеш, ліміти, задачі<br/>[RESP]" .-> redis
+  api -. "Дані + outbox<br/>[SQL]" .-> pg
   api -. "Пошук видань<br/>[REST / HTTPS]" .-> bib
-  api -. "Траси, метрики<br/>[OTLP / gRPC]" .-> mon
-  worker -. "Отримання задач<br/>[RESP / TCP 6379]" .-> redis
-  worker -. "Читання фото<br/>[S3 API / HTTP]" .-> s3
-  worker -. "Результат + outbox<br/>[SQL / TCP 5432]" .-> pg
-  worker -. "Пошук кандидатів<br/>[REST / HTTPS]" .-> bib
-  relay -. "Вибірка outbox<br/>[SQL / TCP 5432]" .-> pg
-  relay -. "Публікація подій<br/>[Kafka / TCP 9092]" .-> kafka
-  consumer -. "Споживання подій<br/>[Kafka / TCP 9092]" .-> kafka
-  consumer -. "Оновлення проєкцій<br/>[SQL / TCP 5432]" .-> pg
+  api -. "Траси, метрики<br/>[OTLP]" .-> mon
 
   classDef person fill:#08427B,stroke:#073B6F,color:#fff
   classDef container fill:#438DD5,stroke:#3C7FC0,color:#fff
+  classDef store fill:#2F6FB0,stroke:#24588C,color:#fff
   classDef external fill:#999999,stroke:#8A8A8A,color:#fff
   class reader,admin person
-  class spa,mobile,proxy,api,worker,relay,consumer,pg,redis,kafka,s3,mon container
+  class spa,mobile,proxy,api,mon container
+  class s3,redis,pg store
   class bib external
   style bookoff fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
 ```
 
-Рисунок 2.2 — Діаграма контейнерів системи (C4 Level 2: Container)
+Рисунок 2.2 — Діаграма контейнерів: обробка запитів клієнтів (C4 Level 2: Container)
+
+```mermaid
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%
+flowchart LR
+  subgraph bookoff["BookOff [Software System]"]
+    redis[("<b>Redis 7</b><br/>[Container]<br/>Черга Celery")]
+    worker["<b>Scanner Worker</b><br/>[Container: Celery, PaddleOCR]<br/><br/>Розпізнавання корінців"]
+    s3[("<b>MinIO</b><br/>[Container]<br/>Фото")]
+    pg[("<b>PostgreSQL 16</b><br/>[Container]<br/>Outbox, проєкції")]
+    relay["<b>Outbox Relay</b><br/>[Container: Python]"]
+    kafka[("<b>Apache Kafka</b><br/>[Container]<br/>Журнал подій, DLQ")]
+    consumer["<b>Gamification Consumer</b><br/>[Container: Python, aiokafka]<br/><br/>Досвід, серії, досягнення"]
+  end
+  bib["<b>Google Books API,<br/>Open Library API</b><br/>[Software System]"]
+
+  redis -. "1. Задача<br/>[RESP]" .-> worker
+  worker -. "2. Фото<br/>[S3 API]" .-> s3
+  worker -. "3. Кандидати<br/>[REST / HTTPS]" .-> bib
+  worker -. "4. Результат + подія<br/>[SQL]" .-> pg
+  pg -. "5. Нові події<br/>[SQL]" .-> relay
+  relay -. "6. Публікація<br/>[Kafka]" .-> kafka
+  kafka -. "7. Споживання<br/>[Kafka]" .-> consumer
+  consumer -. "8. Проєкції<br/>[SQL]" .-> pg
+
+  classDef container fill:#438DD5,stroke:#3C7FC0,color:#fff
+  classDef store fill:#2F6FB0,stroke:#24588C,color:#fff
+  classDef external fill:#999999,stroke:#8A8A8A,color:#fff
+  class worker,relay,consumer container
+  class s3,redis,pg,kafka store
+  class bib external
+  style bookoff fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
+```
+
+Рисунок 2.3 — Діаграма контейнерів: асинхронна обробка (C4 Level 2: Container)
 
 **Опис контейнерів**
 
@@ -209,58 +233,63 @@ flowchart LR
 Для деталізації обрано контейнер Scanner Worker: він виконує основне обчислювальне навантаження системи ([SRS-NFR-PERF-04](srs.md#srs-nfr-perf-04)) і реалізує ключову функцію ідентифікації видань ([SRS-FUN-11](srs.md#srs-fun-11)). Компоненти розподілено за шарами Clean Architecture: вхідний шар, шар застосунку, доменне ядро та вихідні адаптери. Доменне ядро залежить лише від інтерфейсів (портів); реалізації портів підставляються через композиційний корінь (Dependency Injection). Порти позначено в підписах зв’язків (наприклад, `[TextRecognizerPort]`), адаптери є їхніми реалізаціями.
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 35, "rankSpacing": 60}, "themeVariables": {"fontSize": "15px"}}}%%
 flowchart TB
-  redis[("<b>Redis</b><br/>[Container: Redis 7]<br/><br/>Черга задач Celery")]
+  redis[("<b>Redis</b><br/>[Container]<br/>Черга задач")]
 
   subgraph worker["Scanner Worker [Container: Python, Celery]"]
-    direction TB
-    consumer["<b>ScanTaskConsumer</b><br/>[Component: Celery task]<br/><br/>Приймає задачу ScanRequested,<br/>валідує payload (Pydantic)"]
-    guard["<b>ScanJobGuard</b><br/>[Component: Guard]<br/><br/>Перевіряє власника і статус<br/>задачі, блокує повторну обробку"]
-    reaper["<b>ScanJobReaper</b><br/>[Component: Celery beat task]<br/><br/>Кожні 60 с повертає<br/>завислі задачі в чергу"]
-    errors["<b>TaskErrorHandler</b><br/>[Component: Celery signals]<br/><br/>До 2 повторів, потім<br/>статус «помилка»"]
-    usecase["<b>RecognizeShelfUseCase</b><br/>[Component: Application Service]<br/><br/>Оркеструє конвеєр<br/>розпізнавання полиці"]
-    grouper["<b>SpineGrouper</b><br/>[Component: Domain Service]<br/><br/>Групує фрагменти тексту<br/>за корінцями"]
-    matcher["<b>CandidateMatcher</b><br/>[Component: Domain Service]<br/><br/>Оцінка схожості RapidFuzz,<br/>відсіювання за порогом"]
-    ocr["<b>PaddleOcrAdapter</b><br/>[Component: Adapter]<br/><br/>Детекція, поворот ±90°,<br/>розпізнавання тексту"]
-    catalog["<b>ResilientCatalogClient</b><br/>[Component: Adapter]<br/><br/>Кеш Redis, Retry, Circuit Breaker,<br/>резервне джерело"]
-    storage["<b>S3ImageStorage</b><br/>[Component: Adapter]<br/><br/>Читання зображення<br/>за ключем"]
-    telemetry["<b>TelemetryInstrumentation</b><br/>[Component: OpenTelemetry SDK]<br/><br/>Спани етапів конвеєра,<br/>гістограми тривалості"]
-    uow["<b>PgScanUnitOfWork</b><br/>[Component: Repository]<br/><br/>Результат задачі + подія<br/>outbox в одній транзакції"]
+    consumer["<b>ScanTaskConsumer</b><br/>[Component: Celery task]<br/><br/>Приймає задачу, валідує payload"]
+    errors["<b>TaskErrorHandler</b><br/>[Component: Celery signals]<br/><br/>До 2 повторів"]
+    reaper["<b>ScanJobReaper</b><br/>[Component: Celery beat]<br/><br/>Повертає завислі задачі"]
+    guard["<b>ScanJobGuard</b><br/>[Component: Guard]<br/><br/>Власник і статус задачі"]
+    usecase["<b>RecognizeShelfUseCase</b><br/>[Component: Application Service]<br/><br/>Оркеструє конвеєр"]
+    telemetry["<b>TelemetryInstrumentation</b><br/>[Component: OTel SDK]<br/><br/>Спани і метрики"]
+    grouper["<b>SpineGrouper</b><br/>[Component: Domain Service]<br/><br/>Групує текст за корінцями"]
+    matcher["<b>CandidateMatcher</b><br/>[Component: Domain Service]<br/><br/>RapidFuzz, поріг T"]
+    ocr["<b>PaddleOcrAdapter</b><br/>[Component: Adapter]"]
+    catalog["<b>ResilientCatalogClient</b><br/>[Component: Adapter]<br/><br/>Кеш, Retry, Circuit Breaker"]
+    storage["<b>S3ImageStorage</b><br/>[Component: Adapter]"]
+    uow["<b>PgScanUnitOfWork</b><br/>[Component: Repository]<br/><br/>Результат + outbox"]
   end
 
-  s3[("<b>Сховище зображень</b><br/>[Container: MinIO]")]
-  pg[("<b>PostgreSQL</b><br/>[Container: схема scanner]")]
-  otel["<b>OTel Collector</b><br/>[Container: OpenTelemetry]"]
   bib["<b>Google Books API,<br/>Open Library API</b><br/>[Software System]"]
+  s3[("<b>MinIO</b><br/>[Container]")]
+  pg[("<b>PostgreSQL</b><br/>[Container]")]
+  otel["<b>OTel Collector</b><br/>[Container]"]
 
-  redis -. "Доставка задачі<br/>[RESP / Celery]" .-> consumer
-  consumer -. "Перевіряє задачу<br/>[виклик через DI]" .-> guard
-  consumer -. "Запускає сценарій<br/>[виклик через DI]" .-> usecase
-  errors -. "Обробляє винятки<br/>[Celery signals]" .-> consumer
-  guard -. "Читає статус задачі<br/>[ScanUnitOfWorkPort]" .-> uow
-  reaper -. "Задачі processing > 120 с<br/>[ScanUnitOfWorkPort]" .-> uow
-  usecase -. "Групує фрагменти" .-> grouper
-  usecase -. "Оцінює кандидатів" .-> matcher
-  usecase -. "Розпізнає текст<br/>[TextRecognizerPort]" .-> ocr
-  usecase -. "Шукає кандидатів<br/>[CandidateSourcePort]" .-> catalog
-  usecase -. "Отримує зображення<br/>[ImageStoragePort]" .-> storage
-  usecase -. "Фіксує результат<br/>[ScanUnitOfWorkPort]" .-> uow
-  storage -. "GetObject<br/>[S3 API / HTTP]" .-> s3
-  uow -. "Транзакція<br/>[SQL / TCP 5432]" .-> pg
-  catalog -. "Пошук видань<br/>[REST / HTTPS]" .-> bib
-  telemetry -. "Інструментує етапи<br/>[декоратор, контекст спану]" .-> usecase
-  telemetry -. "Експорт спанів<br/>[OTLP / gRPC]" .-> otel
+  redis -. "Задача [RESP]" .-> consumer
+  consumer -. "Винятки" .-> errors
+  consumer -. "Перевірка" .-> guard
+  consumer -. "Запуск" .-> usecase
+  reaper ~~~ guard
+  telemetry -. "Спани" .-> usecase
+  usecase -. "Групування" .-> grouper
+  usecase -. "Оцінка" .-> matcher
+  grouper ~~~ ocr
+  matcher ~~~ catalog
+  usecase -. "[TextRecognizerPort]" .-> ocr
+  usecase -. "[CandidateSourcePort]" .-> catalog
+  usecase -. "[ImageStoragePort]" .-> storage
+  usecase -. "[ScanUnitOfWorkPort]" .-> uow
+  guard -. "Статус задачі" .-> uow
+  reaper -. "processing > 120 с" .-> uow
+  catalog -. "REST / HTTPS" .-> bib
+  storage -. "S3 API" .-> s3
+  uow -. "SQL" .-> pg
+  telemetry -. "OTLP" .-> otel
 
   classDef component fill:#85BBF0,stroke:#5D82A8,color:#000
   classDef container fill:#438DD5,stroke:#3C7FC0,color:#fff
+  classDef store fill:#2F6FB0,stroke:#24588C,color:#fff
   classDef external fill:#999999,stroke:#8A8A8A,color:#fff
-  class consumer,guard,reaper,errors,usecase,grouper,matcher,ocr,catalog,storage,uow,telemetry component
-  class redis,s3,pg,otel container
+  class consumer,errors,reaper,guard,usecase,telemetry,grouper,matcher,ocr,catalog,storage,uow component
+  class otel container
+  class redis,s3,pg store
   class bib external
   style worker fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
 ```
 
-Рисунок 2.3 — Діаграма компонентів контейнера Scanner Worker (C4 Level 3: Component)
+Рисунок 2.4 — Діаграма компонентів контейнера Scanner Worker (C4 Level 3: Component)
 
 **Опис компонентів**
 
@@ -348,7 +377,7 @@ flowchart TB
   style api fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
 ```
 
-Рисунок 2.4 — Діаграма компонентів API-застосунку (C4 Level 3: Component)
+Рисунок 2.5 — Діаграма компонентів API-застосунку (C4 Level 3: Component)
 
 Шлях запиту через шари серверного ядра:
 
@@ -446,7 +475,7 @@ flowchart TD
   FL --> E2
 ```
 
-Рисунок 2.5 — Блок-схема алгоритму 1 «Конвеєр розпізнавання книжкової полиці»
+Рисунок 2.6 — Блок-схема алгоритму 1 «Конвеєр розпізнавання книжкової полиці»
 
 Обробка граничних випадків: зображення без тексту і нечитабельний файл завершують задачу статусом `failed` без повторів; тимчасова недоступність каталогу і таймаут OCR повторюються не більше 2 разів; цикл обмежено 60 ітераціями; повторна доставка задачі з черги не змінює стан задачі, що вже обробляється або завершена. Задачу, що залишилася в статусі `processing` після аварійного завершення обробника, повертає в чергу компонент `ScanJobReaper` (підрозділ [2.3.1](#diagram-level3)).
 
@@ -510,7 +539,7 @@ flowchart TD
   OFF --> E1([Кінець])
 ```
 
-Рисунок 2.6 — Блок-схема алгоритму 2 «Ідемпотентна обробка події гейміфікації»
+Рисунок 2.7 — Блок-схема алгоритму 2 «Ідемпотентна обробка події гейміфікації»
 
 Обробка граничних випадків: повторна доставка події не змінює стан завдяки первинному ключу `processed_events`; події поза хронологічним порядком не порушують серію, оскільки серія обчислюється за множиною днів `reading_days`, а не інкрементно; цикл обчислення серії обмежено 3650 ітераціями; подія з непідтримуваною версією схеми не блокує партицію, а переміщується в DLQ.
 
@@ -572,7 +601,7 @@ flowchart TD
   OUT[/Вивід: Result/] --> E([Кінець])
 ```
 
-Рисунок 2.7 — Блок-схема алгоритму 3 «Отримання метаданих видань з Circuit Breaker і резервним джерелом»
+Рисунок 2.8 — Блок-схема алгоритму 3 «Отримання метаданих видань з Circuit Breaker і резервним джерелом»
 
 Обробка граничних випадків: порожній або однолітерний запит не надсилається до зовнішніх API; кількість повторів обмежено трьома; у розімкненому стані Circuit Breaker запити одразу спрямовуються до Open Library; недоступність обох джерел повертає `ERROR`, що в алгоритмі 1 враховується як помилка корінця, а в API — як відповідь 503.
 
@@ -781,9 +810,9 @@ flowchart TD
 
 Діаграму прецедентів побудовано в CASE-засобі StarUML за нотацією UML 2.5; модель зберігається у файлі [bookoff-use-cases.mdj](uml/bookoff-use-cases.mdj).
 
-![Рисунок 2.8 — Діаграма прецедентів системи BookOff](images/use-case-diagram.png)
+![Рисунок 2.9 — Діаграма прецедентів системи BookOff](images/use-case-diagram.png)
 
-Рисунок 2.8 — Діаграма прецедентів системи BookOff
+Рисунок 2.9 — Діаграма прецедентів системи BookOff
 
 Межа системи (Subject) «BookOff» містить прецеденти; первинні актори розташовані ліворуч, вторинні — праворуч.
 
@@ -1257,7 +1286,7 @@ erDiagram
   }
 ```
 
-Рисунок 2.9 — ER-діаграма схеми доменних даних
+Рисунок 2.10 — ER-діаграма схеми доменних даних
 
 ### 2.7.2 Схема подій і проєкцій гейміфікації
 
@@ -1357,7 +1386,7 @@ erDiagram
   }
 ```
 
-Рисунок 2.10 — ER-діаграма схеми подій і проєкцій гейміфікації
+Рисунок 2.11 — ER-діаграма схеми подій і проєкцій гейміфікації
 
 ### 2.7.3 Перелічувані типи
 
