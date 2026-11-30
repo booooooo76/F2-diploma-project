@@ -73,6 +73,7 @@ CQRS застосовано лише в модулі gamification. В інших
 ### 2.2.1 Рівень 1. System Context
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}}}%%
 flowchart TB
   reader(["<b>Читач</b><br/>[Person]<br/><br/>Веде особисту бібліотеку, фіксує<br/>читання, сканує полиці, створює нотатки"])
   admin(["<b>Адміністратор</b><br/>[Person]<br/><br/>Налаштовує правила гейміфікації,<br/>запускає перебудову проєкцій"])
@@ -114,7 +115,7 @@ flowchart TB
 Діаграму контейнерів подано двома рисунками, щоб зв’язки не перетиналися: рисунок 2.2 показує обробку запитів клієнтів, рисунок 2.3 — асинхронний контур розпізнавання зображень і подієвої гейміфікації. Номери на стрілках рисунка 2.3 задають порядок кроків.
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}, "flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 70}}}%%
 flowchart TB
   reader(["<b>Читач</b><br/>[Person]"])
   admin(["<b>Адміністратор</b><br/>[Person]"])
@@ -157,7 +158,7 @@ flowchart TB
 Рисунок 2.2 — Діаграма контейнерів: обробка запитів клієнтів (C4 Level 2: Container)
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 70}, "themeVariables": {"fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}, "flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 70}}}%%
 flowchart LR
   subgraph bookoff["BookOff [Software System]"]
     redis[("<b>Redis 7</b><br/>[Container]<br/>Черга Celery")]
@@ -233,7 +234,7 @@ flowchart LR
 Для деталізації обрано контейнер Scanner Worker: він виконує основне обчислювальне навантаження системи ([SRS-NFR-PERF-04](srs.md#srs-nfr-perf-04)) і реалізує ключову функцію ідентифікації видань ([SRS-FUN-11](srs.md#srs-fun-11)). Компоненти розподілено за шарами Clean Architecture: вхідний шар, шар застосунку, доменне ядро та вихідні адаптери. Доменне ядро залежить лише від інтерфейсів (портів); реалізації портів підставляються через композиційний корінь (Dependency Injection). Порти позначено в підписах зв’язків (наприклад, `[TextRecognizerPort]`), адаптери є їхніми реалізаціями.
 
 ```mermaid
-%%{init: {"flowchart": {"curve": "linear", "nodeSpacing": 35, "rankSpacing": 60}, "themeVariables": {"fontSize": "15px"}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}, "flowchart": {"curve": "linear", "nodeSpacing": 35, "rankSpacing": 60}}}%%
 flowchart TB
   redis[("<b>Redis</b><br/>[Container]<br/>Черга задач")]
 
@@ -319,7 +320,7 @@ flowchart TB
 API-застосунок обробляє всі запити клієнтів, тому саме в ньому зосереджено засоби автентифікації, авторизації і валідації. Компоненти розподілено за трьома шарами: вхідним (Inbound — проміжні обробники ASGI, маршрутизатори, залежності FastAPI), шаром ядра (Core — сервіси застосунку і доменна модель модулів) і вихідним (Outbound — репозиторії та клієнти зовнішніх систем). Залежності спрямовано всередину: шар ядра не імпортує FastAPI, SQLAlchemy, клієнти Redis і MinIO, а звертається до вихідних адаптерів через порти.
 
 ```mermaid
-%%{init: {"flowchart": {"nodeSpacing": 28, "rankSpacing": 55}}}%%
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}, "flowchart": {"nodeSpacing": 28, "rankSpacing": 55}}}%%
 flowchart TB
   proxy["<b>Reverse Proxy</b><br/>[Container: Caddy 2]"]
 
@@ -430,6 +431,7 @@ flowchart TB
 10. `Job.attempts := Job.attempts + 1`. Якщо `Code ∈ {'processing_timeout', 'catalog_unavailable'} AND Job.attempts ≤ 2`, то `Job.status := 'queued'` і задача повторно ставиться в чергу із затримкою `30 × Job.attempts` с; інакше `Job.status := 'failed'`, `Job.error_code := Code`, `Job.finished_at := Now()`.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}}}%%
 flowchart TD
   S([Початок]) --> IN[/Ввід: JobId/]
   IN --> L1["Job := ScanJobs.Get(JobId)"]
@@ -496,6 +498,7 @@ flowchart TD
 9. Фіксація офсету Kafka. Кінець.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}}}%%
 flowchart TD
   S([Початок]) --> IN[/Ввід: подія E з Kafka/]
   IN --> D0{"E.schema_version > V_max OR E.user_id = NULL"}
@@ -559,6 +562,7 @@ flowchart TD
 8. Вивід `Result`. Кінець.
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}}}%%
 flowchart TD
   S([Початок]) --> IN[/Ввід: Q, Limit/]
   IN --> D0{"|Q| < 2"}
