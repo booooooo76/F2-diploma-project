@@ -88,7 +88,7 @@
 Таблиця 1.1 — Порівняльна інженерна матриця аналогів
 
 | Критерій | Goodreads | The StoryGraph | Habitica | BookOff (проєктована система) |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Тип архітектури | Гібрид: успадкований моноліт Ruby on Rails і мікросервіси (Java) в AWS | Моноліт Ruby on Rails і кластер GPU-обробників для ML | Моноліт Node.js / Express, вебклієнт Vue.js | Подієво-орієнтований модульний моноліт; сканер — окремий обробник |
 | Протоколи обміну | REST API виведено з експлуатації (2020); серверний рендеринг Next.js; GraphQL (AWS AppSync, недокументований) | HTTP/HTTPS без публічного API; черги Redis до ML-обробників | REST API v3/v4 (JSON), вихідні webhooks | REST API (FastAPI, OpenAPI); події Apache Kafka; черга задач Celery |
 | СУБД і консистентність | MySQL (legacy), Amazon DynamoDB; eventual consistency між сервісами | PostgreSQL → YugabyteDB, Elasticsearch, Memcached; денормалізація зворотними викликами Rails | MongoDB (replica set), Redis; стан гравця в документі користувача | PostgreSQL (схема на модуль), Redis; Transactional Outbox, Idempotent Consumer, CQRS-проєкції |
@@ -251,7 +251,7 @@
 Таблиця 1.2 — Нефункціональні вимоги
 
 | Код | Категорія | Вимога | Спосіб перевірки |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | NFR-P1 | Продуктивність | Синхронні запити читання (бібліотека, статистика, каталог): p95 ≤ 300 мс, p99 ≤ 800 мс за сталого навантаження 100 RPS протягом 10 хв; частка помилок < 0,5 % | k6, Prometheus |
 | NFR-P2 | Продуктивність | Прийом зображення полиці розміром до 10 МБ з відповіддю 202 Accepted: p95 ≤ 1 с | k6 |
 | NFR-P3 | Продуктивність | Повна обробка зображення полиці (до 30 корінців, до 12 Мп) одним обробником на 2 vCPU: p95 ≤ 30 с | Метрики задач Celery |
@@ -285,15 +285,15 @@
 
 ## Список джерел до розділу 1
 
-1. Amazon Jobs: Goodreads Support Engineer III. URL: https://www.jointaro.com/jobs/amazon/support-engineer-iii-34c0b43a
-2. How Goodreads offloads Amazon DynamoDB tables to Amazon S3 and queries them using Amazon Athena. AWS Big Data Blog. URL: https://aws.amazon.com/blogs/big-data/how-goodreads-offloads-amazon-dynamodb-tables-to-amazon-s3-and-queries-them-using-amazon-athena
-3. API deprecation. Goodreads Developers. URL: https://www.goodreads.com/topic/show/21788520-api-deprecation
-4. Goodreads MCP server. Glama. URL: https://glama.ai/mcp/servers/jsyawqf15d
-5. Goodreads is hiring software engineers. Goodreads Blog. URL: https://www.goodreads.com/blog/show/158-goodreads-is-hiring-software-engineers
-6. Nadia Odunayo: Scaling Rails for millions of users as a solo dev. On Rails, 28.07.2025. URL: https://rubyonrails.org/2025/7/28/on-rails-nadia-odunayo-scaling-rails-for-millions-of-users-as-a-solo-dev
-7. Scaling LLM and ML models to 300M monthly requests with self-hosting. ZenML LLMOps Database. URL: https://zenml.io/llmops-database/scaling-llm-and-ml-models-to-300m-monthly-requests-with-self-hosting
-8. Keynote: Getting to Two Million Users as a One Woman Dev Team. RailsConf 2024. URL: https://www.rubyevents.org/talks/keynote-getting-to-two-million-users-as-a-one-woman-dev-team
-9. HabitRPG/habitica. GitHub. URL: https://github.com/HabitRPG/habitica
-10. Deploy Habitica. Railway. URL: https://railway.com/deploy/habitica
-11. Auto Cron. Habitica Wiki. URL: https://habitica.fandom.com/wiki/Auto_Cron
-12. Habitica. Beeminder Help. URL: https://help.beeminder.com/article/83-habitica
+1. Amazon Jobs: Goodreads Support Engineer III. URL: <https://www.jointaro.com/jobs/amazon/support-engineer-iii-34c0b43a>
+2. How Goodreads offloads Amazon DynamoDB tables to Amazon S3 and queries them using Amazon Athena. AWS Big Data Blog. URL: <https://aws.amazon.com/blogs/big-data/how-goodreads-offloads-amazon-dynamodb-tables-to-amazon-s3-and-queries-them-using-amazon-athena>
+3. API deprecation. Goodreads Developers. URL: <https://www.goodreads.com/topic/show/21788520-api-deprecation>
+4. Goodreads MCP server. Glama. URL: <https://glama.ai/mcp/servers/jsyawqf15d>
+5. Goodreads is hiring software engineers. Goodreads Blog. URL: <https://www.goodreads.com/blog/show/158-goodreads-is-hiring-software-engineers>
+6. Nadia Odunayo: Scaling Rails for millions of users as a solo dev. On Rails, 28.07.2025. URL: <https://rubyonrails.org/2025/7/28/on-rails-nadia-odunayo-scaling-rails-for-millions-of-users-as-a-solo-dev>
+7. Scaling LLM and ML models to 300M monthly requests with self-hosting. ZenML LLMOps Database. URL: <https://zenml.io/llmops-database/scaling-llm-and-ml-models-to-300m-monthly-requests-with-self-hosting>
+8. Keynote: Getting to Two Million Users as a One Woman Dev Team. RailsConf 2024. URL: <https://www.rubyevents.org/talks/keynote-getting-to-two-million-users-as-a-one-woman-dev-team>
+9. HabitRPG/habitica. GitHub. URL: <https://github.com/HabitRPG/habitica>
+10. Deploy Habitica. Railway. URL: <https://railway.com/deploy/habitica>
+11. Auto Cron. Habitica Wiki. URL: <https://habitica.fandom.com/wiki/Auto_Cron>
+12. Habitica. Beeminder Help. URL: <https://help.beeminder.com/article/83-habitica>

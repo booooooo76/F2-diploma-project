@@ -1,0 +1,5 @@
+// markdownlint-cli2 options; rule settings are in .markdownlint.json
+{
+  "customRules": ["./.github/markdownlint/no-slang.cjs"],
+  "ignores": ["node_modules/**"]
+}
