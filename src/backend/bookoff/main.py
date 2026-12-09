@@ -1,0 +1,67 @@
+"""Точка входу API-застосунку (композиційний корінь процесу ``api``).
+
+Запуск: ``uvicorn bookoff.main:create_app --factory``.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+
+from bookoff import __version__
+from bookoff.config import Settings, get_settings
+from bookoff.shared.infrastructure import (
+    Probe,
+    create_engine,
+    create_redis,
+    postgres_probe,
+    redis_probe,
+)
+from bookoff.shared.problems import install_problem_handlers
+from bookoff.shared.request_context import RequestContextMiddleware
+from bookoff.system import health
+
+
+def create_app(
+    settings: Settings | None = None,
+    probes: dict[str, Probe] | None = None,
+) -> FastAPI:
+    """Створює застосунок; ``probes`` підміняють реальні перевірки в тестах."""
+    settings = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if probes is not None:
+            app.state.probes = probes
+            yield
+            return
+        engine = create_engine(settings.database_url, settings.db_pool_size)
+        redis = create_redis(settings.redis_url)
+        app.state.engine = engine
+        app.state.redis = redis
+        app.state.probes = {
+            "postgres": postgres_probe(engine),
+            "redis": redis_probe(redis),
+        }
+        try:
+            yield
+        finally:
+            await redis.aclose()
+            await engine.dispose()
+
+    app = FastAPI(
+        title="BookOff API",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=None if settings.environment == "production" else "/api/docs",
+        redoc_url=None,
+        openapi_url=None if settings.environment == "production" else "/api/openapi.json",
+    )
+    app.state.settings = settings
+    app.add_middleware(RequestContextMiddleware)
+    install_problem_handlers(app)
+
+    api = APIRouter(prefix=settings.api_prefix)
+    api.include_router(health.router)
+    app.include_router(api)
+    return app
