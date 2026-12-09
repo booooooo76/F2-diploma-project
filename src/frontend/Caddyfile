@@ -1,0 +1,23 @@
+# Reverse Proxy (C4 Level 2): статичний клієнт і передавання /api/* API-застосунку.
+# SITE_ADDRESS=":80" — локально без TLS; на VM — доменне ім'я, Caddy отримує сертифікат автоматично.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), geolocation=(), microphone=()"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:8000}
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
