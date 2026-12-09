@@ -13,6 +13,7 @@ const auth = useAuthStore()
         <RouterLink to="/" class="text-xl font-semibold tracking-tight">Babelshelf</RouterLink>
         <div class="flex gap-4 text-sm">
           <template v-if="auth.isAuthenticated">
+            <RouterLink to="/search" data-test="nav-search">Пошук книг</RouterLink>
             <RouterLink to="/profile" data-test="nav-profile">{{ auth.user?.email }}</RouterLink>
           </template>
           <template v-else>

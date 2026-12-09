@@ -56,6 +56,8 @@ services:
       BABELSHELF_ENVIRONMENT: ${BABELSHELF_ENVIRONMENT:-local}
       BABELSHELF_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-babelshelf}:${POSTGRES_PASSWORD:-babelshelf}@postgres:5432/${POSTGRES_DB:-babelshelf}
       BABELSHELF_REDIS_URL: redis://redis:6379/0
+      # Необов’язковий ключ Google Books API: без нього діє спільна анонімна квота.
+      BABELSHELF_GOOGLE_BOOKS_API_KEY: ${BABELSHELF_GOOGLE_BOOKS_API_KEY:-}
       # Довіряти X-Forwarded-For від Caddy: інакше всі клієнти мали б IP контейнера Caddy
       # і ділили б один ліміт /auth/*. Порт 8000 відкрито лише на 127.0.0.1.
       FORWARDED_ALLOW_IPS: "*"

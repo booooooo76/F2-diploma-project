@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     """PEM-файл закритого ключа EC P-256 (Docker secret). Без нього — тимчасовий ключ,
     що дозволено лише поза production."""
     compromised_passwords_file: Path | None = None
+    google_books_api_key: SecretStr | None = None
+    """Необов’язковий ключ Google Books API: без нього діє менша спільна квота."""
 
 
 @lru_cache

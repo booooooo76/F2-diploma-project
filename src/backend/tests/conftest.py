@@ -71,7 +71,8 @@ def api(migrated_database: str) -> Iterator[TestClient]:
         pytest.skip("BABELSHELF_TEST_REDIS_URL is not set")
     execute_sql(
         migrated_database,
-        "TRUNCATE identity.auth_events, identity.refresh_tokens, identity.users "
+        "TRUNCATE identity.auth_events, identity.refresh_tokens, identity.users, "
+        "catalog.edition_genres, catalog.genres, catalog.editions "
         "RESTART IDENTITY CASCADE",
     )
     Redis.from_url(REDIS_URL).flushdb()
