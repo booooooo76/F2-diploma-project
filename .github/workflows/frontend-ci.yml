@@ -1,0 +1,45 @@
+name: Frontend CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["src/frontend/**", ".github/workflows/frontend-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["src/frontend/**", ".github/workflows/frontend-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: src/frontend
+
+jobs:
+  build:
+    name: lint, type-check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Lint (oxlint, ESLint)
+        run: npm run lint:check
+      - name: Formatting (Prettier)
+        run: npm run format:check
+      - name: Type check (vue-tsc)
+        run: npm run type-check
+      - name: Unit tests (Vitest)
+        run: npx vitest run
+      - name: Build
+        run: npm run build-only
