@@ -1,0 +1,69 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ["src/backend/**", ".github/workflows/backend-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["src/backend/**", ".github/workflows/backend-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: src/backend
+
+jobs:
+  quality:
+    name: ruff, mypy, import-linter
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Ruff (lint)
+        run: uv run ruff check .
+      - name: Ruff (format)
+        run: uv run ruff format --check .
+      - name: mypy (strict)
+        run: uv run mypy
+      - name: Module boundaries
+        run: uv run lint-imports
+
+  tests:
+    name: pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: babelshelf
+          POSTGRES_PASSWORD: babelshelf
+          POSTGRES_DB: babelshelf_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U babelshelf -d babelshelf_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      BABELSHELF_TEST_DATABASE_URL: postgresql+asyncpg://babelshelf:babelshelf@localhost:5432/babelshelf_test
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Tests with coverage
+        run: uv run pytest --cov-report=xml --cov-fail-under=70

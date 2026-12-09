@@ -1,0 +1,87 @@
+"""Відповіді про помилки у форматі RFC 9457 (ProblemDetailsHandler, розділ 2.3.2).
+
+Відповідь не містить стеку викликів, SQL і шляхів файлів; для помилок 5xx
+клієнт отримує лише Correlation ID, а подробиці записуються в журнал.
+"""
+
+import logging
+from collections.abc import Mapping
+from http import HTTPStatus
+from typing import Any, cast
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from babelshelf.shared.request_context import REQUEST_ID_HEADER, current_request_id
+
+PROBLEM_JSON = "application/problem+json"
+
+logger = logging.getLogger("babelshelf.errors")
+
+
+class ProblemError(Exception):
+    """Очікувана помилка сценарію, що перетворюється на відповідь problem+json."""
+
+    def __init__(self, status: int, title: str, detail: str | None = None) -> None:
+        super().__init__(title)
+        self.status = status
+        self.title = title
+        self.detail = detail
+
+
+def problem_response(
+    status: int,
+    title: str | None = None,
+    detail: str | None = None,
+    errors: list[dict[str, str]] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    body: dict[str, Any] = {
+        "type": "about:blank",
+        "title": title or HTTPStatus(status).phrase,
+        "status": status,
+    }
+    if detail:
+        body["detail"] = detail
+    response_headers = dict(headers or {})
+    request_id = current_request_id()
+    if request_id:
+        body["instance"] = f"urn:uuid:{request_id}"
+        response_headers[REQUEST_ID_HEADER] = request_id
+    if errors:
+        body["errors"] = errors
+    return JSONResponse(body, status_code=status, media_type=PROBLEM_JSON, headers=response_headers)
+
+
+async def _handle_problem(_: Request, exc: Exception) -> JSONResponse:
+    exc = cast(ProblemError, exc)
+    return problem_response(exc.status, exc.title, exc.detail)
+
+
+async def _handle_http(_: Request, exc: Exception) -> JSONResponse:
+    exc = cast(StarletteHTTPException, exc)
+    detail = exc.detail if isinstance(exc.detail, str) and exc.status_code < 500 else None
+    return problem_response(exc.status_code, detail=detail, headers=exc.headers)
+
+
+async def _handle_validation(_: Request, exc: Exception) -> JSONResponse:
+    exc = cast(RequestValidationError, exc)
+    errors = [
+        {"field": ".".join(str(part) for part in err["loc"]), "message": err["msg"]}
+        for err in exc.errors()
+    ]
+    return problem_response(422, "Validation Failed", errors=errors)
+
+
+async def _handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled error, request_id=%s", current_request_id(), exc_info=exc)
+    return problem_response(500)
+
+
+def install_problem_handlers(app: FastAPI) -> None:
+    app.add_exception_handler(ProblemError, _handle_problem)
+    app.add_exception_handler(StarletteHTTPException, _handle_http)
+    app.add_exception_handler(RequestValidationError, _handle_validation)
+    app.add_exception_handler(Exception, _handle_unexpected)
