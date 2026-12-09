@@ -22,7 +22,7 @@
 | [adr/](adr/) | Architecture Decision Records за шаблоном M. Nygard |
 | [ADR-001](adr/0001-choice-of-technology.md) | Вибір брокера доменних подій: Apache Kafka (Approved) |
 | [api/openapi.yaml](api/openapi.yaml) | Контракт REST API за специфікацією OpenAPI 3.1: 29 операцій |
-| [uml/bookoff-use-cases.mdj](uml/bookoff-use-cases.mdj) | Модель прецедентів у форматі StarUML; експорт діаграми — [images/use-case-diagram.png](images/use-case-diagram.png) |
+| [uml/babelshelf-use-cases.mdj](uml/babelshelf-use-cases.mdj) | Модель прецедентів у форматі StarUML; експорт діаграми — [images/use-case-diagram.png](images/use-case-diagram.png) |
 
 Супровідні матеріали: [Thesis Proposal](proposal.md).
 

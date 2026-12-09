@@ -78,21 +78,21 @@ flowchart TB
   reader(["<b>Читач</b><br/>[Person]<br/><br/>Веде особисту бібліотеку, фіксує<br/>читання, сканує полиці, створює нотатки"])
   admin(["<b>Адміністратор</b><br/>[Person]<br/><br/>Налаштовує правила гейміфікації,<br/>запускає перебудову проєкцій"])
 
-  bookoff["<b>BookOff</b><br/>[Software System]<br/><br/>Трекінг читання з розпізнаванням<br/>книжкових полиць і подієвою гейміфікацією"]
+  babelshelf["<b>Babelshelf</b><br/>[Software System]<br/><br/>Трекінг читання з розпізнаванням<br/>книжкових полиць і подієвою гейміфікацією"]
 
   gbooks["<b>Google Books API</b><br/>[Software System]<br/><br/>Основне джерело<br/>бібліографічних метаданих"]
   olib["<b>Open Library API</b><br/>[Software System]<br/><br/>Резервне джерело<br/>бібліографічних метаданих"]
 
-  reader -. "Керує бібліотекою,<br/>завантажує фото полиць<br/>[HTTPS]" .-> bookoff
-  admin -. "Налаштовує правила,<br/>запускає перебудову<br/>[HTTPS]" .-> bookoff
-  bookoff -. "Пошук видань за назвою,<br/>автором, ISBN<br/>[REST / HTTPS, JSON]" .-> gbooks
-  bookoff -. "Резервний пошук<br/>[REST / HTTPS, JSON]" .-> olib
+  reader -. "Керує бібліотекою,<br/>завантажує фото полиць<br/>[HTTPS]" .-> babelshelf
+  admin -. "Налаштовує правила,<br/>запускає перебудову<br/>[HTTPS]" .-> babelshelf
+  babelshelf -. "Пошук видань за назвою,<br/>автором, ISBN<br/>[REST / HTTPS, JSON]" .-> gbooks
+  babelshelf -. "Резервний пошук<br/>[REST / HTTPS, JSON]" .-> olib
 
   classDef person fill:#08427B,stroke:#073B6F,color:#fff
   classDef system fill:#1168BD,stroke:#0B4884,color:#fff
   classDef external fill:#999999,stroke:#8A8A8A,color:#fff
   class reader,admin person
-  class bookoff system
+  class babelshelf system
   class gbooks,olib external
 ```
 
@@ -102,7 +102,7 @@ flowchart TB
 | --- | --- | --- | --- |
 | Читач | Person | Основний користувач: бібліотека, сесії читання, сканер, нотатки, показники гейміфікації | [SRS-FUN-01…SRS-FUN-23](srs.md#21-модуль-ідентифікація-та-доступ), [SRS-FUN-25](srs.md#srs-fun-25) |
 | Адміністратор | Person | Користувач із роллю admin: конфігурація правил нарахування та перебудова проєкцій | [SRS-FUN-24](srs.md#srs-fun-24), [SRS-NFR-SEC-06](srs.md#srs-nfr-sec-06) |
-| BookOff | System | Система, що проєктується | [SRS, розділ 1](srs.md#1-system-context-контекст-системи) |
+| Babelshelf | System | Система, що проєктується | [SRS, розділ 1](srs.md#1-system-context-контекст-системи) |
 | Google Books API | System_Ext | Основне джерело метаданих; взаємодія REST / HTTPS, відповіді JSON, обмеження добовою квотою | [SRS-FUN-07](srs.md#srs-fun-07), [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04) |
 | Open Library API | System_Ext | Резервне джерело метаданих; використовується після розмикання Circuit Breaker | [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04) |
 
@@ -120,7 +120,7 @@ flowchart TB
   reader(["<b>Читач</b><br/>[Person]"])
   admin(["<b>Адміністратор</b><br/>[Person]"])
 
-  subgraph bookoff["BookOff [Software System]"]
+  subgraph babelshelf["Babelshelf [Software System]"]
     spa["<b>Вебклієнт</b><br/>[Container: Vue 3, TypeScript]"]
     mobile["<b>Android-клієнт</b><br/>[Container: Capacitor]"]
     proxy["<b>Reverse Proxy</b><br/>[Container: Caddy 2]<br/><br/>TLS, HSTS, CORS"]
@@ -152,7 +152,7 @@ flowchart TB
   class spa,mobile,proxy,api,mon container
   class s3,redis,pg store
   class bib external
-  style bookoff fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
+  style babelshelf fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
 ```
 
 Рисунок 2.2 — Діаграма контейнерів: обробка запитів клієнтів (C4 Level 2: Container)
@@ -160,7 +160,7 @@ flowchart TB
 ```mermaid
 %%{init: {"theme": "base", "themeVariables": {"fontSize": "16px", "fontFamily": "Arial", "primaryColor": "#ECECFF", "primaryBorderColor": "#9370DB", "primaryTextColor": "#1A1A1A", "lineColor": "#8A8A8A", "textColor": "#1A1A1A", "edgeLabelBackground": "#FFF3C4", "clusterBkg": "#FFFFFF", "clusterBorder": "#444444"}, "flowchart": {"curve": "linear", "nodeSpacing": 40, "rankSpacing": 70}}}%%
 flowchart LR
-  subgraph bookoff["BookOff [Software System]"]
+  subgraph babelshelf["Babelshelf [Software System]"]
     redis[("<b>Redis 7</b><br/>[Container]<br/>Черга Celery")]
     worker["<b>Scanner Worker</b><br/>[Container: Celery, PaddleOCR]<br/><br/>Розпізнавання корінців"]
     s3[("<b>MinIO</b><br/>[Container]<br/>Фото")]
@@ -186,7 +186,7 @@ flowchart LR
   class worker,relay,consumer container
   class s3,redis,pg,kafka store
   class bib external
-  style bookoff fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
+  style babelshelf fill:#ffffff,stroke:#444,stroke-dasharray:5 5,color:#000
 ```
 
 Рисунок 2.3 — Діаграма контейнерів: асинхронна обробка (C4 Level 2: Container)
@@ -619,7 +619,7 @@ flowchart TD
 
 Таблиця 2.4 — Модель загроз STRIDE
 
-| Категорія STRIDE | Загроза для BookOff | Засіб захисту | Компонент |
+| Категорія STRIDE | Загроза для Babelshelf | Засіб захисту | Компонент |
 | --- | --- | --- | --- |
 | Spoofing (підміна) | Перебір паролів, використання викраденого refresh-токена | Argon2id, блокування після 5 невдалих спроб, ротація refresh-токенів з виявленням повторного використання | AuthenticationDependency, модуль identity |
 | Tampering (модифікація) | Зміна чужих записів, присвоєння полів `role`, `xp`, `user_id` через тіло запиту | Фільтр `owner_id` у репозиторіях, DTO з `extra="forbid"`, оптимістичне блокування `If-Match` | Repositories, Routers + DTO |
@@ -671,7 +671,7 @@ flowchart TD
 
 - **TLS.** Caddy приймає лише TLS 1.2 і 1.3, автоматично отримує сертифікати ACME і додає заголовок `Strict-Transport-Security: max-age=31536000; includeSubDomains` ([SRS-NFR-SEC-07](srs.md#srs-nfr-sec-07)). Порти PostgreSQL, Redis, Kafka і MinIO не публікуються за межі внутрішньої мережі Docker.
 - **Заголовки безпеки.** Для SPA встановлюється політика `Content-Security-Policy: default-src 'self'; img-src 'self' https://books.google.com https://covers.openlibrary.org; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`, а також `X-Content-Type-Options: nosniff` і `Referrer-Policy: strict-origin-when-cross-origin`.
-- **CORS.** Вебклієнт завантажується з того самого origin, що й API (`https://bookoff.example`), і CORS не потребує. Android-клієнт працює у WebView Capacitor з налаштуванням `server.hostname = app.bookoff.example`, тому його origin — `https://app.bookoff.example`. Caddy дозволяє лише цей origin із `Access-Control-Allow-Credentials: true`, методами `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, заголовками `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match` і відкритими заголовками `Location`, `Retry-After`, `ETag`. Origin `app.bookoff.example` належить тому самому сайту, що й API, тому cookie з атрибутом SameSite=Strict надсилається і з Android-клієнта.
+- **CORS.** Вебклієнт завантажується з того самого origin, що й API (`https://babelshelf.example`), і CORS не потребує. Android-клієнт працює у WebView Capacitor з налаштуванням `server.hostname = app.babelshelf.example`, тому його origin — `https://app.babelshelf.example`. Caddy дозволяє лише цей origin із `Access-Control-Allow-Credentials: true`, методами `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, заголовками `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match` і відкритими заголовками `Location`, `Retry-After`, `ETag`. Origin `app.babelshelf.example` належить тому самому сайту, що й API, тому cookie з атрибутом SameSite=Strict надсилається і з Android-клієнта.
 
 ### 2.4.7 Секрети, залежності та середовище виконання
 
@@ -723,7 +723,7 @@ flowchart TD
 
 <a id="api-topology"></a>
 
-Карта маршрутів містить усі 29 операцій контракту [openapi.yaml](api/openapi.yaml); шляхи наведено відносно базового URL `https://bookoff.example/api/v1`. Позначка «Bearer» означає обов’язковий access-токен у заголовку Authorization, «IK» — обов’язковий заголовок Idempotency-Key, «IM» — обов’язковий заголовок If-Match. Ідентифікатор користувача не передається в жодному маршруті: його визначає `AuthenticationDependency` з токена.
+Карта маршрутів містить усі 29 операцій контракту [openapi.yaml](api/openapi.yaml); шляхи наведено відносно базового URL `https://babelshelf.example/api/v1`. Позначка «Bearer» означає обов’язковий access-токен у заголовку Authorization, «IK» — обов’язковий заголовок Idempotency-Key, «IM» — обов’язковий заголовок If-Match. Ідентифікатор користувача не передається в жодному маршруті: його визначає `AuthenticationDependency` з токена.
 
 Таблиця 2.7 — Карта інтерфейсних маршрутів системи
 
@@ -800,7 +800,7 @@ flowchart TD
 | Пагінація | `page` ≥ 1 (за замовчуванням 1), `limit` 1–100 (за замовчуванням 20); відповідь містить `total` | API-REQ-11, 19, 24 |
 | Розмір результатів пошуку | `limit` 1–20 | API-REQ-09 |
 | Кількість кандидатів | ≤ 60 на задачу | API-REQ-15, 16 |
-| CORS | Дозволено лише origin `https://app.bookoff.example` з credentials; вебклієнт працює на тому самому origin, що й API | Caddy |
+| CORS | Дозволено лише origin `https://app.babelshelf.example` з credentials; вебклієнт працює на тому самому origin, що й API | Caddy |
 | Обмеження частоти | 60 запитів за хвилину на користувача; 20 за хвилину з IP для `/auth/*`; 10 зображень за годину | `RateLimiter` |
 | Таймаути | Caddy → API: 75 с для `GET /me/export` (формування архіву до 60 с, [SRS-NFR-COMP-01](srs.md#srs-nfr-comp-01)), 30 с для інших маршрутів; API → Google Books, Open Library: 3 с на виклик | Caddy, `ResilientCatalogClient` |
 | Стиснення | gzip і zstd для відповідей `application/json` | Caddy |
@@ -812,13 +812,13 @@ flowchart TD
 
 ### 2.6.1 Діаграма прецедентів
 
-Діаграму прецедентів побудовано в CASE-засобі StarUML за нотацією UML 2.5; модель зберігається у файлі [bookoff-use-cases.mdj](uml/bookoff-use-cases.mdj).
+Діаграму прецедентів побудовано в CASE-засобі StarUML за нотацією UML 2.5; модель зберігається у файлі [babelshelf-use-cases.mdj](uml/babelshelf-use-cases.mdj).
 
-![Рисунок 2.9 — Діаграма прецедентів системи BookOff](images/use-case-diagram.png)
+![Рисунок 2.9 — Діаграма прецедентів системи Babelshelf](images/use-case-diagram.png)
 
-Рисунок 2.9 — Діаграма прецедентів системи BookOff
+Рисунок 2.9 — Діаграма прецедентів системи Babelshelf
 
-Межа системи (Subject) «BookOff» містить прецеденти; первинні актори розташовані ліворуч, вторинні — праворуч.
+Межа системи (Subject) «Babelshelf» містить прецеденти; первинні актори розташовані ліворуч, вторинні — праворуч.
 
 Таблиця 2.9 — Актори діаграми прецедентів
 
@@ -1614,7 +1614,7 @@ erDiagram
 | 5 | Повідомлення задачі розпізнавання містило `user_id` і `image_key` за описом Scanner Worker і лише `job_id` за описом `TaskPublisher` | Повідомлення містить лише `job_id` і `schema_version`; власник і ключ зображення читаються з PostgreSQL |
 | 6 | Аварійне завершення обробника залишало задачу в статусі `processing`, а `ScanJobGuard` відхиляв її повторну доставку | Додано періодичну задачу `ScanJobReaper` (підрозділ [2.3.1](#diagram-level3), EF-01A) |
 | 7 | Поле `Notification.readAt` не мало операції, що його встановлює | До контракту додано `PATCH /notifications/{notificationId}` (API-REQ-25) |
-| 8 | Cookie з атрибутом SameSite=Strict не надсилалася з WebView Capacitor з origin `https://localhost`; [SRS-NFR-SEC-07](srs.md#srs-nfr-sec-07) дозволяла CORS лише для вебклієнта | Origin Android-клієнта змінено на `https://app.bookoff.example`; вимогу SRS-NFR-SEC-07 уточнено (підрозділ [2.4.6](#appsec)) |
+| 8 | Cookie з атрибутом SameSite=Strict не надсилалася з WebView Capacitor з origin `https://localhost`; [SRS-NFR-SEC-07](srs.md#srs-nfr-sec-07) дозволяла CORS лише для вебклієнта | Origin Android-клієнта змінено на `https://app.babelshelf.example`; вимогу SRS-NFR-SEC-07 уточнено (підрозділ [2.4.6](#appsec)) |
 | 9 | Дії адміністратора не журналювалися, хоча змінюють нарахування досвіду всім користувачам | До `auth_event_type` додано `xp_rule_changed` і `projection_rebuild_started`, до `auth_events` — поля `correlation_id` і `details` |
 
 Висновок про готовність (Production Readiness): архітектурний стиль, компоненти серверного ядра, контур безпеки, контракт API, сценарії використання, модель даних і алгоритми узгоджені між собою і з вимогами [SRS](srs.md) версії 1.2; блокерів для переходу до реалізації (розділ 3) не виявлено. Значення порогу `T` алгоритму 1 є параметром конфігурації й підлягає калібруванню на тестовому наборі зображень ([SRS-NFR-QUAL-01](srs.md#srs-nfr-qual-01)).
@@ -1623,7 +1623,7 @@ erDiagram
 
 <a id="chapter-conclusions"></a>
 
-У розділі обґрунтовано і спроєктовано архітектуру системи BookOff. Обрано подієво-орієнтований модульний моноліт: сім модулів за обмеженими контекстами в одному API-застосунку і три окремі процеси — Scanner Worker, Outbox Relay і Gamification Consumer. Такий поділ виконує вимоги до затримки запитів (p95 ≤ 300 мс для читання, 202 Accepted не довше 1 с для прийому зображення) і до масштабування обробників без розподілених транзакцій; вибір брокера подій зафіксовано в ADR-001. Ризики стилю — відкладену узгодженість показників гейміфікації, єдину точку відмови і залежність від зовнішніх бібліографічних API — обмежено механізмами Transactional Outbox, Circuit Breaker з резервним джерелом і відмовою в обслуговуванні критичних кінцевих точок за недоступності Redis.
+У розділі обґрунтовано і спроєктовано архітектуру системи Babelshelf. Обрано подієво-орієнтований модульний моноліт: сім модулів за обмеженими контекстами в одному API-застосунку і три окремі процеси — Scanner Worker, Outbox Relay і Gamification Consumer. Такий поділ виконує вимоги до затримки запитів (p95 ≤ 300 мс для читання, 202 Accepted не довше 1 с для прийому зображення) і до масштабування обробників без розподілених транзакцій; вибір брокера подій зафіксовано в ADR-001. Ризики стилю — відкладену узгодженість показників гейміфікації, єдину точку відмови і залежність від зовнішніх бібліографічних API — обмежено механізмами Transactional Outbox, Circuit Breaker з резервним джерелом і відмовою в обслуговуванні критичних кінцевих точок за недоступності Redis.
 
 Архітектуру деталізовано за моделлю C4 на трьох рівнях. Для Scanner Worker і API-застосунку описано компоненти, їхні інтерфейси й інваріанти, для трьох критичних вузлів — алгоритми з блок-схемами. Контур безпеки охоплює модель загроз STRIDE і всі десять ризиків OWASP API Security Top 10 (2023). Контракт OpenAPI 3.1 містить 29 операцій; карту маршрутів, потоки даних і мережеві обмеження узгоджено з контрактом. Поведінку системи описано діаграмою прецедентів і специфікаціями двох наскрізних прецедентів з альтернативними і виключними потоками. Модель даних налічує 25 таблиць у 8 схемах PostgreSQL.
 

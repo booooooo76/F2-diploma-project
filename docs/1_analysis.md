@@ -87,7 +87,7 @@
 
 Таблиця 1.1 — Порівняльна інженерна матриця аналогів
 
-| Критерій | Goodreads | The StoryGraph | Habitica | BookOff (проєктована система) |
+| Критерій | Goodreads | The StoryGraph | Habitica | Babelshelf (проєктована система) |
 | --- | --- | --- | --- | --- |
 | Тип архітектури | Гібрид: успадкований моноліт Ruby on Rails і мікросервіси (Java) в AWS | Моноліт Ruby on Rails і кластер GPU-обробників для ML | Моноліт Node.js / Express, вебклієнт Vue.js | Подієво-орієнтований модульний моноліт; сканер — окремий обробник |
 | Протоколи обміну | REST API виведено з експлуатації (2020); серверний рендеринг Next.js; GraphQL (AWS AppSync, недокументований) | HTTP/HTTPS без публічного API; черги Redis до ML-обробників | REST API v3/v4 (JSON), вихідні webhooks | REST API (FastAPI, OpenAPI); події Apache Kafka; черга задач Celery |

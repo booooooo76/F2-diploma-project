@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: BookOff API
+  title: Babelshelf API
   version: 1.0.0
   license:
     name: Усі права захищено (навчальний проєкт)
@@ -13,7 +13,7 @@ info:
     Reverse proxy обмежує розмір тіла запиту: 10 МБ для POST /scan-jobs, 256 КБ для інших операцій;
     перевищення повертає 413 до передавання запиту в API-застосунок.
 servers:
-  - url: https://bookoff.example/api/v1
+  - url: https://babelshelf.example/api/v1
     description: Продуктивне середовище (Caddy → API-застосунок)
 tags:
   - name: auth
