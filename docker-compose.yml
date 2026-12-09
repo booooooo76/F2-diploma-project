@@ -52,6 +52,13 @@ services:
   api:
     <<: *backend
     restart: unless-stopped
+    environment:
+      BABELSHELF_ENVIRONMENT: ${BABELSHELF_ENVIRONMENT:-local}
+      BABELSHELF_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-babelshelf}:${POSTGRES_PASSWORD:-babelshelf}@postgres:5432/${POSTGRES_DB:-babelshelf}
+      BABELSHELF_REDIS_URL: redis://redis:6379/0
+      # Довіряти X-Forwarded-For від Caddy: інакше всі клієнти мали б IP контейнера Caddy
+      # і ділили б один ліміт /auth/*. Порт 8000 відкрито лише на 127.0.0.1.
+      FORWARDED_ALLOW_IPS: "*"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
