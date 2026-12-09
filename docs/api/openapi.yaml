@@ -1,0 +1,1085 @@
+openapi: 3.1.0
+info:
+  title: BookOff API
+  version: 1.0.0
+  license:
+    name: Усі права захищено (навчальний проєкт)
+    url: https://github.com/booooooo76/F2-diploma-project
+  summary: REST API подієво-орієнтованої системи гейміфікованого трекінгу читання
+  description: |
+    Контракт між клієнтами (вебклієнт, Android-клієнт) і контейнером «API-застосунок» (FastAPI).
+    Вимоги, які реалізують операції, позначено в описах ідентифікаторами SRS (docs/srs.md).
+    Формат помилок — application/problem+json (RFC 9457).
+servers:
+  - url: https://bookoff.example/api/v1
+    description: Продуктивне середовище (Caddy → API-застосунок)
+tags:
+  - name: auth
+    description: Ідентифікація та доступ (SRS-FUN-01…SRS-FUN-06)
+  - name: catalog
+    description: Каталог видань (SRS-FUN-07, SRS-FUN-14)
+  - name: library
+    description: Особиста бібліотека (SRS-FUN-08, SRS-FUN-09)
+  - name: scanner
+    description: Сканер полиці (SRS-FUN-10…SRS-FUN-13)
+  - name: reading
+    description: Сесії читання і статистика (SRS-FUN-15, SRS-FUN-16)
+  - name: notes
+    description: Нотатки, баг-репорти сюжету, практичні дії (SRS-FUN-17…SRS-FUN-19)
+  - name: gamification
+    description: Показники гейміфікації і сповіщення (SRS-FUN-20…SRS-FUN-25)
+  - name: admin
+    description: Адміністрування правил і проєкцій (роль admin)
+  - name: system
+    description: Службові операції
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/register:
+    post:
+      tags: [auth]
+      operationId: registerUser
+      summary: Зареєструвати обліковий запис (SRS-FUN-01)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Обліковий запис створено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Автентифікувати користувача (SRS-FUN-02)
+      description: >
+        Повертає access-токен у тілі відповіді; refresh-токен встановлюється в cookie
+        `refresh_token` (HttpOnly, Secure, SameSite=Strict, Path=/api/v1/auth).
+        Після 5 невдалих спроб за 15 хв обліковий запис тимчасово блокується (SRS-NFR-SEC-04).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Автентифікацію виконано
+          headers:
+            Set-Cookie:
+              description: refresh_token=<opaque>; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth; Max-Age=2592000
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshTokens
+      summary: Оновити пару токенів з ротацією refresh-токена (SRS-FUN-03)
+      description: >
+        Використаний refresh-токен анулюється. Повторне пред’явлення анульованого токена
+        анулює всі токени сесії (SRS-NFR-SEC-03).
+      security:
+        - refreshCookie: []
+      responses:
+        '200':
+          description: Видано нову пару токенів
+          headers:
+            Set-Cookie:
+              description: Новий refresh_token з тими самими атрибутами
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccessToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Завершити сесію (SRS-FUN-04)
+      security:
+        - refreshCookie: []
+      responses:
+        '204':
+          description: Refresh-токен анульовано, cookie очищено
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: Отримати профіль поточного користувача
+      responses:
+        '200':
+          description: Профіль користувача
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [auth]
+      operationId: updateCurrentUser
+      summary: Змінити тон сповіщень і часовий пояс (SRS-FUN-21, SRS-FUN-25)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserPatch' }
+      responses:
+        '200':
+          description: Профіль оновлено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [auth]
+      operationId: deleteCurrentUser
+      summary: Видалити обліковий запис і всі дані (SRS-FUN-06)
+      description: Обліковий запис позначається видаленим одразу; повне видалення даних завершується протягом 24 год (SRS-NFR-COMP-01).
+      responses:
+        '202':
+          description: Видалення прийнято до виконання
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/export:
+    get:
+      tags: [auth]
+      operationId: exportUserData
+      summary: Сформувати архів даних користувача у JSON (SRS-FUN-05)
+      responses:
+        '200':
+          description: Архів даних
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserDataExport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /editions:
+    get:
+      tags: [catalog]
+      operationId: searchEditions
+      summary: Шукати видання за назвою, автором або ISBN (SRS-FUN-07, SRS-FUN-14)
+      description: Потрібно передати рівно один із параметрів `q` або `isbn`.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, minLength: 2, maxLength: 200 }
+        - name: isbn
+          in: query
+          description: ISBN-13, декодований клієнтом зі штрихкоду EAN-13
+          schema: { $ref: '#/components/schemas/Isbn13' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 20 }
+      responses:
+        '200':
+          description: Знайдені видання
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 20
+                    items: { $ref: '#/components/schemas/Edition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /editions/{editionId}:
+    get:
+      tags: [catalog]
+      operationId: getEdition
+      summary: Отримати видання
+      parameters:
+        - $ref: '#/components/parameters/EditionId'
+      responses:
+        '200':
+          description: Видання
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Edition' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /library:
+    get:
+      tags: [library]
+      operationId: listLibraryEntries
+      summary: Отримати записи особистої бібліотеки
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/EntryStatus' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Сторінка записів
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryEntryPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [library]
+      operationId: addLibraryEntry
+      summary: Додати видання до бібліотеки (SRS-FUN-08)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LibraryEntryCreate' }
+      responses:
+        '201':
+          description: Запис створено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /library/{entryId}:
+    patch:
+      tags: [library]
+      operationId: updateLibraryEntry
+      summary: Змінити статус запису бібліотеки (SRS-FUN-09)
+      parameters:
+        - $ref: '#/components/parameters/EntryId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LibraryEntryPatch' }
+      responses:
+        '200':
+          description: Запис оновлено
+          headers:
+            ETag:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LibraryEntry' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /scan-jobs:
+    post:
+      tags: [scanner]
+      operationId: createScanJob
+      summary: Прийняти зображення полиці і створити задачу розпізнавання (SRS-FUN-10)
+      description: >
+        Тіло запиту — multipart/form-data до 10 МБ; формат перевіряється за сигнатурою файлу,
+        EXIF-метадані видаляються до збереження (SRS-NFR-SEC-08). Ліміт — 10 зображень за годину (SRS-NFR-SEC-05).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG або WebP, не більше 10 МБ і 12 Мп
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '202':
+          description: Задачу поставлено в чергу
+          headers:
+            Location:
+              description: URI задачі для опитування статусу
+              schema: { type: string, format: uri-reference }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScanJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /scan-jobs/{jobId}:
+    get:
+      tags: [scanner]
+      operationId: getScanJob
+      summary: Отримати статус задачі і кандидатів (SRS-FUN-11, SRS-FUN-12)
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Стан задачі; кандидати присутні лише для статусу completed
+          headers:
+            Retry-After:
+              description: Рекомендований інтервал опитування, с (для queued і processing)
+              schema: { type: integer, minimum: 1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScanJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /scan-jobs/{jobId}/confirmations:
+    post:
+      tags: [scanner]
+      operationId: confirmScanCandidates
+      summary: Додати підтверджені кандидати до бібліотеки однією транзакцією (SRS-FUN-13)
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScanConfirmation' }
+      responses:
+        '201':
+          description: Записи бібліотеки створено; вже наявні видання пропущено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScanConfirmationResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /reading-sessions:
+    post:
+      tags: [reading]
+      operationId: createReadingSession
+      summary: Зберегти сесію читання (SRS-FUN-15)
+      description: Сесія і подія ReadingSessionLogged записуються в одній транзакції (Transactional Outbox).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadingSessionCreate' }
+      responses:
+        '201':
+          description: Сесію збережено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /stats:
+    get:
+      tags: [reading]
+      operationId: getReadingStats
+      summary: Отримати статистику читання за період (SRS-FUN-16)
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema: { type: string, enum: [day, week, month, year] }
+        - name: date
+          in: query
+          description: Дата в межах періоду; за замовчуванням — поточна дата в часовому поясі користувача
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Статистика
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingStats' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /notes:
+    get:
+      tags: [notes]
+      operationId: listNotes
+      summary: Отримати нотатки користувача
+      parameters:
+        - name: editionId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: kind
+          in: query
+          schema: { $ref: '#/components/schemas/NoteKind' }
+        - name: tag
+          in: query
+          schema: { type: string, minLength: 1, maxLength: 50 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Сторінка нотаток
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [notes]
+      operationId: createNote
+      summary: Створити нотатку, цитату, баг-репорт сюжету або практичну дію (SRS-FUN-17…SRS-FUN-19)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NoteCreate' }
+      responses:
+        '201':
+          description: Нотатку створено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /notes/{noteId}:
+    patch:
+      tags: [notes]
+      operationId: updateNote
+      summary: Змінити текст, теги або статус практичної дії
+      parameters:
+        - $ref: '#/components/parameters/NoteId'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotePatch' }
+      responses:
+        '200':
+          description: Нотатку оновлено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Note' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [notes]
+      operationId: deleteNote
+      summary: Видалити нотатку
+      parameters:
+        - $ref: '#/components/parameters/NoteId'
+      responses:
+        '204':
+          description: Нотатку видалено
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /gamification/profile:
+    get:
+      tags: [gamification]
+      operationId: getGamificationProfile
+      summary: Отримати показники гейміфікації (SRS-FUN-20…SRS-FUN-23)
+      description: Дані читаються з CQRS-проєкцій; затримка відносно подій — p95 ≤ 5 с (SRS-NFR-PERF-05).
+      responses:
+        '200':
+          description: Профіль гравця
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GamificationProfile' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /notifications:
+    get:
+      tags: [gamification]
+      operationId: listNotifications
+      summary: Отримати сповіщення (SRS-FUN-25)
+      parameters:
+        - name: unreadOnly
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Сторінка сповіщень
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/xp-rules:
+    get:
+      tags: [admin]
+      operationId: listXpRules
+      summary: Отримати правила нарахування досвіду
+      responses:
+        '200':
+          description: Правила
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/XpRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/xp-rules/{eventType}:
+    put:
+      tags: [admin]
+      operationId: upsertXpRule
+      summary: Встановити правило нарахування для типу події (SRS-FUN-20)
+      parameters:
+        - name: eventType
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/EventType' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/XpRuleWrite' }
+      responses:
+        '200':
+          description: Правило збережено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/XpRule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /admin/projection-rebuilds:
+    post:
+      tags: [admin]
+      operationId: startProjectionRebuild
+      summary: Запустити перебудову проєкцій гейміфікації (SRS-FUN-24)
+      responses:
+        '202':
+          description: Перебудову запущено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectionRebuild' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Перевірка стану для синтетичного моніторингу (SRS-NFR-REL-01)
+      security: []
+      responses:
+        '200':
+          description: Сервіс працює
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access-токен JWT, підпис ES256, строк дії 15 хв (SRS-NFR-SEC-03)
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: Одноразовий refresh-токен, строк дії 30 днів
+
+  parameters:
+    EditionId:
+      name: editionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    EntryId:
+      name: entryId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    NoteId:
+      name: noteId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Унікальний ключ запиту; повтор протягом 24 год повертає первинну відповідь (SRS-NFR-REL-03)
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag поточної версії ресурсу (оптимістичне блокування)
+      schema: { type: string }
+
+  headers:
+    RetryAfter:
+      description: Кількість секунд до повторної спроби
+      schema: { type: integer, minimum: 1 }
+
+  responses:
+    ValidationError:
+      description: Тіло або параметри запиту не відповідають схемі
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Токен відсутній, недійсний або прострочений
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Недостатньо прав (потрібна роль admin)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ресурс не існує або належить іншому користувачу (SRS-NFR-SEC-06)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Конфлікт стану ресурсу
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PreconditionFailed:
+      description: Версія ресурсу в If-Match застаріла
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Розмір файлу перевищує 10 МБ
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnsupportedMediaType:
+      description: Сигнатура файлу не відповідає JPEG, PNG або WebP
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Перевищено ліміт Token Bucket (SRS-NFR-SEC-05)
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ServiceUnavailable:
+      description: Недоступні обидва бібліографічні джерела і кеш не містить даних
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        errors:
+          type: array
+          description: Помилки валідації окремих полів
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    Isbn13:
+      type: string
+      pattern: '^97[89][0-9]{10}$'
+
+    UserRole:
+      type: string
+      enum: [reader, admin]
+    MessageTone:
+      type: string
+      enum: [classic, ironic]
+    EntryStatus:
+      type: string
+      enum: [planned, reading, finished, abandoned]
+    ScanStatus:
+      type: string
+      enum: [queued, processing, completed, failed]
+    NoteKind:
+      type: string
+      enum: [note, quote, plot_bug, practical_action]
+    Severity:
+      type: string
+      enum: [critical, major, minor, trivial]
+    ActionStatus:
+      type: string
+      enum: [todo, in_progress, done]
+    EventType:
+      type: string
+      enum: [library_entry_added, library_entry_status_changed, reading_session_logged, note_created, scan_completed]
+
+    RegisterRequest:
+      type: object
+      required: [email, password, privacyNoticeAccepted]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 12, maxLength: 128, writeOnly: true }
+        timezone: { type: string, maxLength: 64, default: Europe/Kyiv, description: Ідентифікатор IANA }
+        privacyNoticeAccepted:
+          type: boolean
+          const: true
+          description: Підтвердження ознайомлення з повідомленням про обробку персональних даних (SRS-NFR-COMP-02)
+      additionalProperties: false
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 1, maxLength: 128, writeOnly: true }
+      additionalProperties: false
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresIn: { type: integer, const: 900 }
+    User:
+      type: object
+      required: [id, email, role, tone, timezone, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/UserRole' }
+        tone: { $ref: '#/components/schemas/MessageTone' }
+        timezone: { type: string }
+        createdAt: { type: string, format: date-time }
+    UserPatch:
+      type: object
+      minProperties: 1
+      properties:
+        tone: { $ref: '#/components/schemas/MessageTone' }
+        timezone: { type: string, maxLength: 64 }
+      additionalProperties: false
+    UserDataExport:
+      type: object
+      required: [user, library, readingSessions, notes, gamification, exportedAt]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        library: { type: array, items: { $ref: '#/components/schemas/LibraryEntry' } }
+        readingSessions: { type: array, items: { $ref: '#/components/schemas/ReadingSession' } }
+        notes: { type: array, items: { $ref: '#/components/schemas/Note' } }
+        gamification: { $ref: '#/components/schemas/GamificationProfile' }
+        exportedAt: { type: string, format: date-time }
+
+    Edition:
+      type: object
+      required: [id, title, authors]
+      properties:
+        id: { type: string, format: uuid }
+        isbn13: { $ref: '#/components/schemas/Isbn13' }
+        title: { type: string, maxLength: 500 }
+        authors: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20 }
+        language: { type: string, pattern: '^[a-z]{2}$' }
+        pageCount: { type: integer, minimum: 1, maximum: 10000 }
+        genres: { type: array, items: { type: string } }
+        coverUrl: { type: string, format: uri }
+
+    LibraryEntry:
+      type: object
+      required: [id, edition, status, addedAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        edition: { $ref: '#/components/schemas/Edition' }
+        status: { $ref: '#/components/schemas/EntryStatus' }
+        addedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    LibraryEntryCreate:
+      type: object
+      required: [editionId, status]
+      properties:
+        editionId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/EntryStatus' }
+      additionalProperties: false
+    LibraryEntryPatch:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: '#/components/schemas/EntryStatus' }
+      additionalProperties: false
+    LibraryEntryPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LibraryEntry' } }
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+
+    ScanJob:
+      type: object
+      required: [id, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ScanStatus' }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        errorCode:
+          type: string
+          enum: [image_unreadable, no_text_detected, catalog_unavailable, processing_timeout]
+          description: Присутній лише для статусу failed
+        candidates:
+          type: array
+          maxItems: 60
+          items: { $ref: '#/components/schemas/ScanCandidate' }
+    ScanCandidate:
+      type: object
+      required: [id, spineIndex, recognizedText, score]
+      properties:
+        id: { type: string, format: uuid }
+        spineIndex: { type: integer, minimum: 0, maximum: 59 }
+        recognizedText: { type: string, maxLength: 300 }
+        edition: { $ref: '#/components/schemas/Edition' }
+        score: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+        alreadyInLibrary: { type: boolean }
+    ScanConfirmation:
+      type: object
+      required: [candidateIds, status]
+      properties:
+        candidateIds:
+          type: array
+          minItems: 1
+          maxItems: 60
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/EntryStatus' }
+      additionalProperties: false
+    ScanConfirmationResult:
+      type: object
+      required: [created, skippedEditionIds]
+      properties:
+        created: { type: array, items: { $ref: '#/components/schemas/LibraryEntry' } }
+        skippedEditionIds:
+          type: array
+          description: Видання, що вже є в бібліотеці
+          items: { type: string, format: uuid }
+
+    ReadingSessionCreate:
+      type: object
+      required: [libraryEntryId, sessionDate, durationMin, pageFrom, pageTo]
+      properties:
+        libraryEntryId: { type: string, format: uuid }
+        sessionDate: { type: string, format: date }
+        durationMin: { type: integer, minimum: 1, maximum: 1440 }
+        pageFrom: { type: integer, minimum: 1, maximum: 10000 }
+        pageTo: { type: integer, minimum: 1, maximum: 10000, description: 'Не менше pageFrom' }
+      additionalProperties: false
+    ReadingSession:
+      type: object
+      required: [id, libraryEntryId, sessionDate, durationMin, pageFrom, pageTo, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        libraryEntryId: { type: string, format: uuid }
+        sessionDate: { type: string, format: date }
+        durationMin: { type: integer }
+        pageFrom: { type: integer }
+        pageTo: { type: integer }
+        createdAt: { type: string, format: date-time }
+    ReadingStats:
+      type: object
+      required: [period, from, to, pages, minutes, finishedEditions]
+      properties:
+        period: { type: string, enum: [day, week, month, year] }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        pages: { type: integer, minimum: 0 }
+        minutes: { type: integer, minimum: 0 }
+        finishedEditions: { type: integer, minimum: 0 }
+
+    NoteCreate:
+      type: object
+      required: [editionId, kind, body]
+      properties:
+        editionId: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/NoteKind' }
+        body: { type: string, minLength: 1, maxLength: 10000 }
+        page: { type: integer, minimum: 1, maximum: 10000 }
+        tags:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 50 }
+        severity:
+          $ref: '#/components/schemas/Severity'
+        reproSteps: { type: string, maxLength: 5000 }
+      additionalProperties: false
+      description: Для kind = plot_bug поля severity і reproSteps обов’язкові; для інших видів — заборонені.
+    NotePatch:
+      type: object
+      minProperties: 1
+      properties:
+        body: { type: string, minLength: 1, maxLength: 10000 }
+        tags:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 50 }
+        actionStatus: { $ref: '#/components/schemas/ActionStatus' }
+      additionalProperties: false
+    Note:
+      type: object
+      required: [id, editionId, kind, body, tags, createdAt, version]
+      properties:
+        id: { type: string, format: uuid }
+        editionId: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/NoteKind' }
+        body: { type: string }
+        page: { type: integer }
+        tags: { type: array, items: { type: string } }
+        severity: { $ref: '#/components/schemas/Severity' }
+        reproSteps: { type: string }
+        actionStatus: { $ref: '#/components/schemas/ActionStatus' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer, minimum: 1 }
+    NotePage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Note' } }
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+
+    GamificationProfile:
+      type: object
+      required: [xp, level, currentStreak, longestStreak, skills, achievements, updatedAt]
+      properties:
+        xp: { type: integer, format: int64, minimum: 0 }
+        level: { type: integer, minimum: 1 }
+        currentStreak: { type: integer, minimum: 0 }
+        longestStreak: { type: integer, minimum: 0 }
+        lastReadingDate: { type: string, format: date }
+        skills:
+          type: array
+          items:
+            type: object
+            required: [genre, pagesRead, level]
+            properties:
+              genre: { type: string }
+              pagesRead: { type: integer, minimum: 0 }
+              level: { type: integer, minimum: 0 }
+        achievements:
+          type: array
+          items:
+            type: object
+            required: [code, title, awardedAt]
+            properties:
+              code: { type: string }
+              title: { type: string }
+              awardedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Notification:
+      type: object
+      required: [id, type, tone, message, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [achievement_awarded, streak_at_risk, streak_lost] }
+        tone: { $ref: '#/components/schemas/MessageTone' }
+        message: { type: string, maxLength: 500 }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: string, format: date-time }
+    NotificationPage:
+      type: object
+      required: [items, page, limit, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Notification' } }
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+
+    XpRuleWrite:
+      type: object
+      required: [xp, active]
+      properties:
+        xp: { type: integer, minimum: 0, maximum: 1000 }
+        xpPerPage: { type: integer, minimum: 0, maximum: 100, default: 0 }
+        active: { type: boolean }
+      additionalProperties: false
+    XpRule:
+      type: object
+      required: [eventType, xp, xpPerPage, active, version, updatedAt]
+      properties:
+        eventType: { $ref: '#/components/schemas/EventType' }
+        xp: { type: integer }
+        xpPerPage: { type: integer }
+        active: { type: boolean }
+        version: { type: integer, minimum: 1 }
+        updatedAt: { type: string, format: date-time }
+    ProjectionRebuild:
+      type: object
+      required: [id, status, startedAt]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [running, completed, failed] }
+        startedAt: { type: string, format: date-time }
