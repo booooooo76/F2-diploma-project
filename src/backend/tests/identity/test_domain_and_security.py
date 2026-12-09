@@ -178,3 +178,22 @@ def test_uuid7_has_version_7_and_grows_with_time() -> None:
     assert first.version == 7
     assert first.variant == uuid.RFC_4122
     assert all(first.int >> 80 <= value.int >> 80 for value in later)
+
+
+# --- Список скомпрометованих паролів -----------------------------------------------------
+
+
+def test_bundled_compromised_list_is_loaded_by_default() -> None:
+    from babelshelf.modules.identity.adapters.compromised import (
+        BUILTIN,
+        load_compromised_passwords,
+    )
+
+    passwords = load_compromised_passwords()
+
+    assert len(passwords) > 1000
+    assert BUILTIN <= passwords
+    assert "startfinding" in passwords
+    assert all(len(p) >= 12 for p in passwords)
+    with pytest.raises(WeakPasswordError):
+        check_password("StartFinding", passwords)

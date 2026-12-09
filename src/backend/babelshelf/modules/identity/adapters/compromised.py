@@ -1,9 +1,10 @@
 """Список скомпрометованих паролів (SRS-NFR-SEC-01).
 
-Повний список (100 000 найпоширеніших паролів з витоків) підключається файлом
-``BABELSHELF_COMPROMISED_PASSWORDS_FILE``: текст UTF-8, один пароль у рядку,
-можна стиснути gzip. Без файлу діє короткий вбудований список найчастіших
-паролів довжиною від 12 символів — коротші й так відсікає перевірка довжини.
+За замовчуванням використовується ``data/compromised-passwords.txt`` — паролі
+довжиною від 12 символів зі списку NCSC «100 000 найпоширеніших паролів з витоків»
+(SecLists, MIT; походження — ``data/NOTICE.md``). Коротші паролі відсікає перевірка
+довжини, тому зберігати їх немає сенсу. Інший файл можна задати змінною
+``BABELSHELF_COMPROMISED_PASSWORDS_FILE``: UTF-8, один пароль у рядку, можна gzip.
 """
 
 import gzip
@@ -12,11 +13,12 @@ from pathlib import Path
 
 logger = logging.getLogger("babelshelf.identity")
 
+BUNDLED_FILE = Path(__file__).parent / "data" / "compromised-passwords.txt"
+
 BUILTIN = frozenset(
     {
         "123456789012",
         "1234567890123",
-        "12345678910",
         "111111111111",
         "000000000000",
         "qwertyuiop12",
@@ -38,9 +40,10 @@ BUILTIN = frozenset(
 )
 
 
-def load_compromised_passwords(path: Path | None) -> frozenset[str]:
-    if path is None:
-        logger.warning("Compromised password list file is not set; using built-in list")
+def load_compromised_passwords(path: Path | None = None) -> frozenset[str]:
+    path = path or BUNDLED_FILE
+    if not path.exists():
+        logger.warning("Compromised password list %s not found; using built-in list", path)
         return BUILTIN
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="utf-8", errors="ignore") as lines:
