@@ -1,0 +1,76 @@
+# Локальне середовище BookOff: docker compose up -d --build
+# Клієнт: http://localhost:8080, API: http://localhost:8080/api/v1/health
+# Kafka, Scanner Worker, MinIO і моніторинг додаються на етапах 5–7 календарного плану.
+
+name: bookoff
+
+x-backend: &backend
+  build: ./src/backend
+  environment:
+    BOOKOFF_ENVIRONMENT: ${BOOKOFF_ENVIRONMENT:-local}
+    BOOKOFF_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-bookoff}:${POSTGRES_PASSWORD:-bookoff}@postgres:5432/${POSTGRES_DB:-bookoff}
+    BOOKOFF_REDIS_URL: redis://redis:6379/0
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bookoff}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bookoff}
+      POSTGRES_DB: ${POSTGRES_DB:-bookoff}
+    ports:
+      # 5433: на машині розробника 5432 часто зайнятий локальним PostgreSQL.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  web:
+    build: ./src/frontend
+    image: bookoff-web:local
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ":80"
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
