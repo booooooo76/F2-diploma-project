@@ -16,7 +16,7 @@ export default defineConfig({
   server: {
     // Під час розробки запити /api передаються API-застосунку (uvicorn або docker compose).
     proxy: {
-      '/api': process.env.BOOKOFF_API_URL ?? 'http://localhost:8000',
+      '/api': process.env.BABELSHELF_API_URL ?? 'http://localhost:8000',
     },
   },
 })

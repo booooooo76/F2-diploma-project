@@ -1,4 +1,4 @@
-"""Конфігурація процесу зі змінних середовища з префіксом ``BOOKOFF_``."""
+"""Конфігурація процесу зі змінних середовища з префіксом ``BABELSHELF_``."""
 
 from functools import lru_cache
 from typing import Literal
@@ -8,10 +8,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="BOOKOFF_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="BABELSHELF_", env_file=".env", extra="ignore")
 
     environment: Literal["local", "test", "production"] = "local"
-    database_url: str = "postgresql+asyncpg://bookoff:bookoff@localhost:5432/bookoff"
+    database_url: str = "postgresql+asyncpg://babelshelf:babelshelf@localhost:5432/babelshelf"
     redis_url: str = "redis://localhost:6379/0"
     db_pool_size: int = Field(default=10, ge=1, le=50)
     health_probe_timeout_s: float = Field(default=2.0, gt=0, le=10)

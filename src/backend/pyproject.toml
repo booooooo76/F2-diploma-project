@@ -1,7 +1,7 @@
 [project]
-name = "bookoff-backend"
+name = "babelshelf-backend"
 version = "0.1.0"
-description = "BookOff: event-driven modular monolith for gamified reading tracking"
+description = "Babelshelf: event-driven modular monolith for gamified reading tracking"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
@@ -30,7 +30,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["bookoff"]
+packages = ["babelshelf"]
 
 [tool.ruff]
 line-length = 100
@@ -48,36 +48,36 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 python_version = "3.11"
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["bookoff", "tests"]
+files = ["babelshelf", "tests"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-addopts = "--cov=bookoff --cov-report=term-missing"
+addopts = "--cov=babelshelf --cov-report=term-missing"
 
 # Модуль звертається до іншого модуля лише через його фасад <module>/api.py
 # (розділ 2.1.1 пояснювальної записки).
 [tool.importlinter]
-root_package = "bookoff"
+root_package = "babelshelf"
 
 [[tool.importlinter.contracts]]
 name = "Модулі ізольовані: міжмодульний імпорт лише через фасад api.py"
 type = "independence"
 modules = [
-    "bookoff.modules.identity",
-    "bookoff.modules.catalog",
-    "bookoff.modules.library",
-    "bookoff.modules.scanner",
-    "bookoff.modules.reading",
-    "bookoff.modules.notes",
-    "bookoff.modules.gamification",
+    "babelshelf.modules.identity",
+    "babelshelf.modules.catalog",
+    "babelshelf.modules.library",
+    "babelshelf.modules.scanner",
+    "babelshelf.modules.reading",
+    "babelshelf.modules.notes",
+    "babelshelf.modules.gamification",
 ]
-ignore_imports = ["bookoff.modules.** -> bookoff.modules.*.api"]
+ignore_imports = ["babelshelf.modules.** -> babelshelf.modules.*.api"]
 unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 name = "Спільний код не залежить від модулів"
 type = "forbidden"
-source_modules = ["bookoff.shared"]
-forbidden_modules = ["bookoff.modules"]
+source_modules = ["babelshelf.shared"]
+forbidden_modules = ["babelshelf.modules"]

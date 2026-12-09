@@ -1,6 +1,6 @@
 """Міграції застосовуються до чистої бази і відкочуються без залишків.
 
-Потрібен PostgreSQL: тест виконується, якщо задано BOOKOFF_TEST_DATABASE_URL
+Потрібен PostgreSQL: тест виконується, якщо задано BABELSHELF_TEST_DATABASE_URL
 (у CI — сервіс postgres; локально — ``docker compose up -d postgres``, порт 5433).
 """
 
@@ -14,11 +14,13 @@ from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from bookoff.modules import MODULE_SCHEMAS
+from babelshelf.modules import MODULE_SCHEMAS
 
-DATABASE_URL = os.environ.get("BOOKOFF_TEST_DATABASE_URL")
+DATABASE_URL = os.environ.get("BABELSHELF_TEST_DATABASE_URL")
 
-pytestmark = pytest.mark.skipif(DATABASE_URL is None, reason="BOOKOFF_TEST_DATABASE_URL is not set")
+pytestmark = pytest.mark.skipif(
+    DATABASE_URL is None, reason="BABELSHELF_TEST_DATABASE_URL is not set"
+)
 
 
 def _alembic_config(url: str) -> Config:

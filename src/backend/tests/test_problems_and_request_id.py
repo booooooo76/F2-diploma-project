@@ -4,7 +4,7 @@ import uuid
 
 from fastapi import FastAPI
 
-from bookoff.shared.request_context import REQUEST_ID_HEADER
+from babelshelf.shared.request_context import REQUEST_ID_HEADER
 from tests.conftest import ClientFactory
 
 

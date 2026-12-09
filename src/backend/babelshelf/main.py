@@ -1,6 +1,6 @@
 """Точка входу API-застосунку (композиційний корінь процесу ``api``).
 
-Запуск: ``uvicorn bookoff.main:create_app --factory``.
+Запуск: ``uvicorn babelshelf.main:create_app --factory``.
 """
 
 from collections.abc import AsyncIterator
@@ -8,18 +8,18 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
 
-from bookoff import __version__
-from bookoff.config import Settings, get_settings
-from bookoff.shared.infrastructure import (
+from babelshelf import __version__
+from babelshelf.config import Settings, get_settings
+from babelshelf.shared.infrastructure import (
     Probe,
     create_engine,
     create_redis,
     postgres_probe,
     redis_probe,
 )
-from bookoff.shared.problems import install_problem_handlers
-from bookoff.shared.request_context import RequestContextMiddleware
-from bookoff.system import health
+from babelshelf.shared.problems import install_problem_handlers
+from babelshelf.shared.request_context import RequestContextMiddleware
+from babelshelf.system import health
 
 
 def create_app(
@@ -50,7 +50,7 @@ def create_app(
             await engine.dispose()
 
     app = FastAPI(
-        title="BookOff API",
+        title="Babelshelf API",
         version=__version__,
         lifespan=lifespan,
         docs_url=None if settings.environment == "production" else "/api/docs",

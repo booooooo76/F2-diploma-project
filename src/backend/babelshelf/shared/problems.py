@@ -14,11 +14,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from bookoff.shared.request_context import REQUEST_ID_HEADER, current_request_id
+from babelshelf.shared.request_context import REQUEST_ID_HEADER, current_request_id
 
 PROBLEM_JSON = "application/problem+json"
 
-logger = logging.getLogger("bookoff.errors")
+logger = logging.getLogger("babelshelf.errors")
 
 
 class ProblemError(Exception):

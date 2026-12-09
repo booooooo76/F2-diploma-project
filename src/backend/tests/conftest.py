@@ -4,9 +4,9 @@ from typing import Protocol
 import pytest
 from fastapi.testclient import TestClient
 
-from bookoff.config import Settings
-from bookoff.main import create_app
-from bookoff.shared.infrastructure import Probe
+from babelshelf.config import Settings
+from babelshelf.main import create_app
+from babelshelf.shared.infrastructure import Probe
 
 
 async def ok_probe() -> None:

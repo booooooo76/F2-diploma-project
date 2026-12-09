@@ -197,7 +197,7 @@ wheels = [
 ]
 
 [[package]]
-name = "bookoff-backend"
+name = "babelshelf-backend"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

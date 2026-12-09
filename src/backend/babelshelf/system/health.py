@@ -8,11 +8,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from bookoff.shared.infrastructure import Probe
-from bookoff.shared.problems import problem_response
+from babelshelf.shared.infrastructure import Probe
+from babelshelf.shared.problems import problem_response
 
 router = APIRouter(tags=["system"])
-logger = logging.getLogger("bookoff.health")
+logger = logging.getLogger("babelshelf.health")
 
 
 class HealthStatus(BaseModel):

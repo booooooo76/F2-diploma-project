@@ -3,7 +3,7 @@
 Кваліфікаційний проєкт бакалавра зі спеціальності F2 «Інженерія програмного забезпечення».
 
 - **Робоча назва теми:** Подієво-орієнтована система гейміфікованого трекінгу читання з модулем розпізнавання книжкових полиць
-- **Робоча назва продукту:** BookOff
+- **Робоча назва продукту:** Babelshelf
 
 ## Структура репозиторію
 
@@ -12,7 +12,7 @@
 ├── docs/                документація за принципом Docs-as-Code
 ├── src/
 │   ├── backend/         серверна частина: Python 3.12, FastAPI, SQLAlchemy, Alembic
-│   │   ├── bookoff/
+│   │   ├── babelshelf/
 │   │   │   ├── modules/ модулі за обмеженими контекстами (identity, catalog, library,
 │   │   │   │            scanner, reading, notes, gamification); фасад модуля — api.py
 │   │   │   ├── shared/  спільна інфраструктура: БД, Redis, Correlation ID, RFC 9457
@@ -43,12 +43,12 @@ docker compose up -d --build
 ```bash
 cd src/backend
 uv sync
-uv run uvicorn bookoff.main:create_app --factory --reload
+uv run uvicorn babelshelf.main:create_app --factory --reload
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports
 uv run pytest
 ```
 
-Тест міграцій виконується, якщо задано `BOOKOFF_TEST_DATABASE_URL`, наприклад `postgresql+asyncpg://bookoff:bookoff@127.0.0.1:5433/bookoff_test` (базу `bookoff_test` створити один раз).
+Тест міграцій виконується, якщо задано `BABELSHELF_TEST_DATABASE_URL`, наприклад `postgresql+asyncpg://babelshelf:babelshelf@127.0.0.1:5433/babelshelf_test` (базу `babelshelf_test` створити один раз).
 
 ### Клієнтська частина
 

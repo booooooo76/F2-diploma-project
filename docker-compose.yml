@@ -1,24 +1,24 @@
-# Локальне середовище BookOff: docker compose up -d --build
+# Локальне середовище Babelshelf: docker compose up -d --build
 # Клієнт: http://localhost:8080, API: http://localhost:8080/api/v1/health
 # Kafka, Scanner Worker, MinIO і моніторинг додаються на етапах 5–7 календарного плану.
 
-name: bookoff
+name: babelshelf
 
 x-backend: &backend
   build: ./src/backend
   environment:
-    BOOKOFF_ENVIRONMENT: ${BOOKOFF_ENVIRONMENT:-local}
-    BOOKOFF_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-bookoff}:${POSTGRES_PASSWORD:-bookoff}@postgres:5432/${POSTGRES_DB:-bookoff}
-    BOOKOFF_REDIS_URL: redis://redis:6379/0
+    BABELSHELF_ENVIRONMENT: ${BABELSHELF_ENVIRONMENT:-local}
+    BABELSHELF_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-babelshelf}:${POSTGRES_PASSWORD:-babelshelf}@postgres:5432/${POSTGRES_DB:-babelshelf}
+    BABELSHELF_REDIS_URL: redis://redis:6379/0
 
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-bookoff}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bookoff}
-      POSTGRES_DB: ${POSTGRES_DB:-bookoff}
+      POSTGRES_USER: ${POSTGRES_USER:-babelshelf}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-babelshelf}
+      POSTGRES_DB: ${POSTGRES_DB:-babelshelf}
     ports:
       # 5433: на машині розробника 5432 часто зайнятий локальним PostgreSQL.
       - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
@@ -62,7 +62,7 @@ services:
 
   web:
     build: ./src/frontend
-    image: bookoff-web:local
+    image: babelshelf-web:local
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ":80"
