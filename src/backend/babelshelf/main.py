@@ -10,6 +10,8 @@ from fastapi import APIRouter, FastAPI
 
 from babelshelf import __version__
 from babelshelf.config import Settings, get_settings
+from babelshelf.modules.identity.composition import build_identity
+from babelshelf.modules.identity.http.router import auth_router, me_router
 from babelshelf.shared.infrastructure import (
     Probe,
     create_engine,
@@ -39,6 +41,7 @@ def create_app(
         redis = create_redis(settings.redis_url)
         app.state.engine = engine
         app.state.redis = redis
+        app.state.identity = build_identity(settings, engine, redis)
         app.state.probes = {
             "postgres": postgres_probe(engine),
             "redis": redis_probe(redis),
@@ -63,5 +66,7 @@ def create_app(
 
     api = APIRouter(prefix=settings.api_prefix)
     api.include_router(health.router)
+    api.include_router(auth_router)
+    api.include_router(me_router)
     app.include_router(api)
     return app

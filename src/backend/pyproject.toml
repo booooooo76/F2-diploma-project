@@ -12,6 +12,10 @@ dependencies = [
     "asyncpg>=0.29",
     "alembic>=1.13",
     "redis>=5.0",
+    "argon2-cffi>=23.1",
+    "pyjwt[crypto]>=2.9",
+    "email-validator>=2.2",
+    "tzdata>=2024.1",
 ]
 
 [dependency-groups]
@@ -42,7 +46,7 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "S", "BLE", "ASYNC", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+"tests/**" = ["S101", "S105", "S106"]  # тестові паролі — не секрети
 
 [tool.mypy]
 python_version = "3.11"
@@ -81,3 +85,7 @@ name = "Спільний код не залежить від модулів"
 type = "forbidden"
 source_modules = ["babelshelf.shared"]
 forbidden_modules = ["babelshelf.modules"]
+
+[tool.coverage.run]
+# SQLAlchemy async виконує запити в greenlet, TestClient — застосунок в окремому потоці.
+concurrency = ["greenlet", "thread"]

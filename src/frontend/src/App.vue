@@ -1,13 +1,26 @@
 <script setup lang="ts">
-import { RouterView } from 'vue-router'
+import { RouterLink, RouterView } from 'vue-router'
+
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
 </script>
 
 <template>
   <div class="min-h-screen bg-stone-50 text-stone-900">
     <header class="border-b border-stone-200 bg-white">
-      <div class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-        <span class="text-xl font-semibold tracking-tight">Babelshelf</span>
-      </div>
+      <nav class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+        <RouterLink to="/" class="text-xl font-semibold tracking-tight">Babelshelf</RouterLink>
+        <div class="flex gap-4 text-sm">
+          <template v-if="auth.isAuthenticated">
+            <RouterLink to="/profile" data-test="nav-profile">{{ auth.user?.email }}</RouterLink>
+          </template>
+          <template v-else>
+            <RouterLink to="/login">Увійти</RouterLink>
+            <RouterLink to="/register">Реєстрація</RouterLink>
+          </template>
+        </div>
+      </nav>
     </header>
     <main class="mx-auto max-w-4xl px-4 py-8">
       <RouterView />

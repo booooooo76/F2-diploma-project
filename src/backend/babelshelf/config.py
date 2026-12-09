@@ -1,6 +1,7 @@
 """Конфігурація процесу зі змінних середовища з префіксом ``BABELSHELF_``."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field
@@ -16,6 +17,10 @@ class Settings(BaseSettings):
     db_pool_size: int = Field(default=10, ge=1, le=50)
     health_probe_timeout_s: float = Field(default=2.0, gt=0, le=10)
     api_prefix: str = "/api/v1"
+    jwt_private_key_file: Path | None = None
+    """PEM-файл закритого ключа EC P-256 (Docker secret). Без нього — тимчасовий ключ,
+    що дозволено лише поза production."""
+    compromised_passwords_file: Path | None = None
 
 
 @lru_cache

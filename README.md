@@ -48,7 +48,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lin
 uv run pytest
 ```
 
-Тест міграцій виконується, якщо задано `BABELSHELF_TEST_DATABASE_URL`, наприклад `postgresql+asyncpg://babelshelf:babelshelf@127.0.0.1:5433/babelshelf_test` (базу `babelshelf_test` створити один раз).
+Інтеграційні тести (міграції, API модулів) виконуються, якщо задано `BABELSHELF_TEST_DATABASE_URL` і `BABELSHELF_TEST_REDIS_URL`, наприклад `postgresql+asyncpg://babelshelf:babelshelf@127.0.0.1:5433/babelshelf_test` і `redis://127.0.0.1:6379/15` (базу `babelshelf_test` створити один раз). Без них виконуються лише модульні тести.
 
 ### Клієнтська частина
 

@@ -24,11 +24,21 @@ logger = logging.getLogger("babelshelf.errors")
 class ProblemError(Exception):
     """Очікувана помилка сценарію, що перетворюється на відповідь problem+json."""
 
-    def __init__(self, status: int, title: str, detail: str | None = None) -> None:
+    def __init__(
+        self,
+        status: int,
+        title: str,
+        detail: str | None = None,
+        *,
+        errors: list[dict[str, str]] | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> None:
         super().__init__(title)
         self.status = status
         self.title = title
         self.detail = detail
+        self.errors = errors
+        self.headers = headers
 
 
 def problem_response(
@@ -57,7 +67,7 @@ def problem_response(
 
 async def _handle_problem(_: Request, exc: Exception) -> JSONResponse:
     exc = cast(ProblemError, exc)
-    return problem_response(exc.status, exc.title, exc.detail)
+    return problem_response(exc.status, exc.title, exc.detail, exc.errors, exc.headers)
 
 
 async def _handle_http(_: Request, exc: Exception) -> JSONResponse:
