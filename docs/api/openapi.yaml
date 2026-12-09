@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: BookOff API
+  title: Babelshelf API
   version: 1.0.0
   license:
     name: Усі права захищено (навчальний проєкт)
@@ -10,8 +10,10 @@ info:
     Контракт між клієнтами (вебклієнт, Android-клієнт) і контейнером «API-застосунок» (FastAPI).
     Вимоги, які реалізують операції, позначено в описах ідентифікаторами SRS (docs/srs.md).
     Формат помилок — application/problem+json (RFC 9457).
+    Reverse proxy обмежує розмір тіла запиту: 10 МБ для POST /scan-jobs, 256 КБ для інших операцій;
+    перевищення повертає 413 до передавання запиту в API-застосунок.
 servers:
-  - url: https://bookoff.example/api/v1
+  - url: https://babelshelf.example/api/v1
     description: Продуктивне середовище (Caddy → API-застосунок)
 tags:
   - name: auth
@@ -537,6 +539,28 @@ paths:
               schema: { $ref: '#/components/schemas/NotificationPage' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /notifications/{notificationId}:
+    patch:
+      tags: [gamification]
+      operationId: markNotificationRead
+      summary: Позначити сповіщення прочитаним (SRS-FUN-25)
+      parameters:
+        - $ref: '#/components/parameters/NotificationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotificationPatch' }
+      responses:
+        '200':
+          description: Сповіщення позначено прочитаним; повторний виклик не змінює readAt
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /admin/xp-rules:
     get:
       tags: [admin]
@@ -643,6 +667,11 @@ components:
       schema: { type: string, format: uuid }
     NoteId:
       name: noteId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    NotificationId:
+      name: notificationId
       in: path
       required: true
       schema: { type: string, format: uuid }
@@ -1049,6 +1078,12 @@ components:
         message: { type: string, maxLength: 500 }
         createdAt: { type: string, format: date-time }
         readAt: { type: string, format: date-time }
+    NotificationPatch:
+      type: object
+      required: [read]
+      properties:
+        read: { type: boolean, const: true }
+      additionalProperties: false
     NotificationPage:
       type: object
       required: [items, page, limit, total]

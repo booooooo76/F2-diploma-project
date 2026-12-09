@@ -1,10 +1,10 @@
-# Thesis Proposal: BookOff
+# Thesis Proposal: Babelshelf
 
 | Параметр | Значення |
-|---|---|
+| --- | --- |
 | Спеціальність | F2 «Інженерія програмного забезпечення» |
 | Освітній рівень | бакалавр |
-| Робоча назва продукту | BookOff |
+| Робоча назва продукту | Babelshelf |
 | Версія документа | 1.0 від 21.09.2026 |
 
 Мовні версії: [українська](#українська-версія) · [English](#english-version)
@@ -67,7 +67,7 @@ flowchart LR
 ```
 
 | Контейнер | Технології | Відповідальність |
-|---|---|---|
+| --- | --- | --- |
 | Клієнт | Vue 3, Capacitor | інтерфейс користувача, доступ до камери, зчитування штрихкодів ISBN |
 | API-сервіс | FastAPI | модулі предметної області, автентифікація, REST API, запис доменних подій у таблицю outbox |
 | Сервіс розпізнавання | Celery, PaddleOCR, OpenCV | конвеєр комп’ютерного зору, зіставлення з бібліографічними записами |
@@ -111,7 +111,7 @@ flowchart LR
 ### 5. Інструментарій та технологічний стек
 
 | Категорія | Технології |
-|---|---|
+| --- | --- |
 | Мови програмування | Python, TypeScript, SQL |
 | Архітектурні стилі та патерни | Modular Monolith, Event-Driven Architecture, CQRS, Transactional Outbox, Idempotent Consumer, Ports and Adapters, Circuit Breaker, Retry with Exponential Backoff, Cache-Aside, Rate Limiting (Token Bucket) |
 | Фреймворки та бібліотеки: серверна частина | FastAPI, Pydantic, SQLAlchemy, Alembic, Celery |
@@ -194,7 +194,7 @@ flowchart LR
 ```
 
 | Container | Technologies | Responsibility |
-|---|---|---|
+| --- | --- | --- |
 | Client | Vue 3, Capacitor | user interface, camera access, ISBN barcode scanning |
 | API service | FastAPI | domain modules, authentication, REST API, writing domain events to the outbox table |
 | Recognition service | Celery, PaddleOCR, OpenCV | computer vision pipeline, matching against bibliographic records |
@@ -238,7 +238,7 @@ flowchart LR
 ### 5. Tools and Technology Stack
 
 | Category | Technologies |
-|---|---|
+| --- | --- |
 | Programming languages | Python, TypeScript, SQL |
 | Architectural styles and patterns | Modular Monolith, Event-Driven Architecture, CQRS, Transactional Outbox, Idempotent Consumer, Ports and Adapters, Circuit Breaker, Retry with Exponential Backoff, Cache-Aside, Rate Limiting (Token Bucket) |
 | Frameworks and libraries: server side | FastAPI, Pydantic, SQLAlchemy, Alembic, Celery |
