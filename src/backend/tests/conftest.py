@@ -41,3 +41,41 @@ def make_client(settings: Settings) -> Iterator[ClientFactory]:
     yield factory
     for client in clients:
         client.__exit__(None, None, None)
+
+
+# --- Інтеграційні фікстури: справжні PostgreSQL і Redis ----------------------------------
+
+
+@pytest.fixture(scope="session")
+def migrated_database() -> str:
+    from tests.integration import DATABASE_URL, upgrade_database
+
+    if DATABASE_URL is None:
+        pytest.skip("BABELSHELF_TEST_DATABASE_URL is not set")
+    upgrade_database(DATABASE_URL)
+    return DATABASE_URL
+
+
+@pytest.fixture
+def api(migrated_database: str) -> Iterator[TestClient]:
+    """Застосунок з реальними залежностями і чистим станом для кожного тесту.
+
+    base_url з https: cookie refresh_token має атрибут Secure, і клієнт тестів,
+    як і браузер, не надсилає такі cookie через http на інші хости, крім localhost.
+    """
+    from redis import Redis
+
+    from tests.integration import REDIS_URL, execute_sql
+
+    if REDIS_URL is None:
+        pytest.skip("BABELSHELF_TEST_REDIS_URL is not set")
+    execute_sql(
+        migrated_database,
+        "TRUNCATE identity.auth_events, identity.refresh_tokens, identity.users "
+        "RESTART IDENTITY CASCADE",
+    )
+    Redis.from_url(REDIS_URL).flushdb()
+
+    app_settings = Settings(environment="test", database_url=migrated_database, redis_url=REDIS_URL)
+    with TestClient(create_app(app_settings), base_url="https://testserver") as client:
+        yield client
