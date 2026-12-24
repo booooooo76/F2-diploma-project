@@ -19,6 +19,7 @@ from babelshelf.modules.catalog.adapters.sql import SqlEditionRepository
 from babelshelf.modules.catalog.application.search import CatalogService
 from babelshelf.modules.catalog.composition import CatalogModule
 from babelshelf.modules.catalog.domain.model import EditionSource
+from babelshelf.shared.database import ModuleDatabase
 from tests.catalog.fakes import FakeSource, candidate, down
 from tests.integration import DATABASE_URL, REDIS_URL, requires_infrastructure
 
@@ -97,7 +98,7 @@ def _install_catalog(api: TestClient, primary: FakeSource, fallback: FakeSource)
         fallback=fallback,
         breaker=RedisCircuitBreaker(app.state.redis, "google_books"),
         cache=RedisSearchCache(app.state.redis),
-        editions=SqlEditionRepository(app.state.engine),
+        editions=SqlEditionRepository(ModuleDatabase(app.state.engine, "catalog")),
         sleep=no_sleep,
     )
     app.state.catalog = CatalogModule(service=service, http=real.http)
@@ -123,10 +124,10 @@ def test_srs_fun_07_search_returns_editions_with_ids_and_genres(api: TestClient)
     assert uuid.UUID(item["id"])
     assert item["isbn13"] == "9780306406157"
     assert item["pageCount"] == 120
-    assert item["genres"] == ["Fiction"]
+    assert item["genres"] == ["Художня проза"]
     again = api.get(f"/api/v1/editions/{item['id']}", headers=headers)
     assert again.status_code == 200
-    assert again.json()["genres"] == ["Fiction"]
+    assert again.json()["genres"] == ["Художня проза"]
 
 
 def test_same_isbn_from_fallback_source_reuses_existing_edition(api: TestClient) -> None:
@@ -178,7 +179,8 @@ def test_engine_is_reachable_for_direct_repository_use() -> None:
 
     async def scenario() -> int:
         engine = create_async_engine(DATABASE_URL)
-        found = await SqlEditionRepository(engine).get_many([uuid.uuid4()])
+        repository = SqlEditionRepository(ModuleDatabase(engine, "catalog"))
+        found = await repository.get_many([uuid.uuid4()])
         await engine.dispose()
         return len(found)
 

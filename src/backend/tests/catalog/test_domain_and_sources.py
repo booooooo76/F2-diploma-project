@@ -16,6 +16,7 @@ from babelshelf.modules.catalog.adapters.sources import (
     map_open_library_doc,
 )
 from babelshelf.modules.catalog.domain.errors import SourceUnavailableError
+from babelshelf.modules.catalog.domain.genres import GENRES, classify
 from babelshelf.modules.catalog.domain.model import (
     EditionSource,
     is_valid_isbn13,
@@ -75,6 +76,33 @@ def test_query_normalization_gives_one_cache_key_per_query() -> None:
     assert normalize_query("  Тіні   ЗАБУТИХ\tпредків ") == "тіні забутих предків"
 
 
+@pytest.mark.parametrize(
+    ("categories", "expected"),
+    [
+        (["Fiction / Fantasy / Epic"], ("fantasy",)),
+        (["Fiction / Science Fiction / General"], ("science_fiction",)),
+        (["Fiction / Historical / General"], ("historical_fiction",)),
+        (["History / Europe / Eastern"], ("history",)),
+        (["Juvenile Nonfiction / Science & Nature"], ("children",)),
+        (["Nonfiction", "Computers / Programming"], ("technology",)),
+        (["Social Science / Sociology"], ("society",)),
+        (["Українська поезія"], ("poetry_drama",)),
+        (["Fiction", "Detective and mystery stories"], ("detective",)),
+        (["Fiction", "History"], ("general_fiction", "history")),
+        (["Specimens", "Miniature books"], ()),
+    ],
+)
+def test_source_categories_are_reduced_to_genre_dictionary(
+    categories: list[str], expected: tuple[str, ...]
+) -> None:
+    assert classify(categories, 3) == expected
+
+
+def test_genre_ids_are_unique_and_stable() -> None:
+    assert [genre.id for genre in GENRES] == list(range(1, 21))
+    assert len({genre.code for genre in GENRES}) == 20
+
+
 # --- Відображення чужих форматів ---------------------------------------------------------
 
 
@@ -87,7 +115,7 @@ def test_google_volume_is_mapped_to_candidate() -> None:
     assert c.isbn13 == "9780306406157"
     assert c.authors == ("David A. Vise", "Mark Malseed")
     assert c.page_count == 207
-    assert c.genres == ("Business & Economics", "Computers")
+    assert c.genres == ("business", "technology")
     assert c.cover_url is not None and c.cover_url.startswith("https://")
 
 
@@ -102,7 +130,7 @@ def test_open_library_doc_is_mapped_with_preferred_isbn_and_clean_genres() -> No
     assert c.source_id == "OL45804W"
     assert c.isbn13 == "9780306406157"
     assert c.language == "en"
-    assert c.genres == ("Animals", "Foxes", "Fiction")
+    assert c.genres == ("general_fiction",)
     assert c.cover_url == "https://covers.openlibrary.org/b/id/6498519-M.jpg"
 
 

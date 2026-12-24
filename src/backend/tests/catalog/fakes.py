@@ -12,7 +12,7 @@ def candidate(
     title: str = "Тіні забутих предків",
     source: EditionSource = EditionSource.GOOGLE_BOOKS,
     isbn13: str | None = None,
-    genres: tuple[str, ...] = ("Fiction",),
+    genres: tuple[str, ...] = ("general_fiction",),
 ) -> EditionCandidate:
     return EditionCandidate(
         source=source,

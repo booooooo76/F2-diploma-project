@@ -13,6 +13,7 @@ from typing import Any
 import httpx2
 
 from babelshelf.modules.catalog.domain.errors import SourceUnavailableError
+from babelshelf.modules.catalog.domain.genres import classify
 from babelshelf.modules.catalog.domain.model import (
     MAX_GENRES_PER_EDITION,
     EditionCandidate,
@@ -81,17 +82,6 @@ def _https(url: Any) -> str | None:
     return "https://" + url.removeprefix("http://").removeprefix("https://")
 
 
-def _unique(values: list[str], limit: int) -> tuple[str, ...]:
-    seen: dict[str, None] = {}
-    for value in values:
-        clipped = _clip(value, 64)
-        if clipped and clipped.lower() not in {s.lower() for s in seen}:
-            seen[clipped] = None
-        if len(seen) == limit:
-            break
-    return tuple(seen)
-
-
 # --- Google Books ------------------------------------------------------------------------
 
 
@@ -142,8 +132,7 @@ def map_google_volume(item: dict[str, Any]) -> EditionCandidate | None:
 
     language = info.get("language")
     lang2 = language[:2].lower() if isinstance(language, str) and len(language) >= 2 else None
-    # Жанри Google мають вигляд «Fiction / Fantasy / General»; беремо верхній рівень.
-    categories = [str(c).split(" / ")[0] for c in info.get("categories") or []]
+    categories = [str(c) for c in info.get("categories") or []]
     raw_images = info.get("imageLinks")
     images: dict[str, Any] = raw_images if isinstance(raw_images, dict) else {}
     return EditionCandidate(
@@ -155,7 +144,7 @@ def map_google_volume(item: dict[str, Any]) -> EditionCandidate | None:
         language=lang2,
         page_count=_page_count(info.get("pageCount")),
         cover_url=_https(images.get("thumbnail") or images.get("smallThumbnail")),
-        genres=_unique(categories, MAX_GENRES_PER_EDITION),
+        genres=classify(categories, MAX_GENRES_PER_EDITION),
     )
 
 
@@ -176,27 +165,6 @@ _OL_LANGUAGES = {
     "jpn": "ja",
     "chi": "zh",
 }
-# Службові «теми» Open Library, що не є жанрами.
-_OL_NOT_GENRES = {
-    "accessible book",
-    "protected daisy",
-    "in library",
-    "lending library",
-    "large type books",
-    "open library staff picks",
-    "overdrive",
-}
-
-
-def _looks_like_genre(subject: str) -> bool:
-    """Теми Open Library бувають бібліотечними кодами: «… fast (OCoLC)fst01355248 (uri) …»."""
-    lowered = subject.lower()
-    return (
-        lowered not in _OL_NOT_GENRES
-        and len(subject) <= 40
-        and not any(ch.isdigit() for ch in subject)
-        and not any(mark in lowered for mark in ("(", "http", "--"))
-    )
 
 
 class OpenLibrarySource:
@@ -238,7 +206,7 @@ def map_open_library_doc(
 
     languages = doc.get("language") or []
     language = _OL_LANGUAGES.get(str(languages[0])) if languages else None
-    subjects = [str(s) for s in doc.get("subject") or [] if _looks_like_genre(str(s))]
+    subjects = [str(s) for s in doc.get("subject") or []]
     cover_id = doc.get("cover_i")
     return EditionCandidate(
         source=EditionSource.OPEN_LIBRARY,
@@ -253,5 +221,5 @@ def map_open_library_doc(
             if isinstance(cover_id, int)
             else None
         ),
-        genres=_unique(subjects, MAX_GENRES_PER_EDITION),
+        genres=classify(subjects, MAX_GENRES_PER_EDITION),
     )

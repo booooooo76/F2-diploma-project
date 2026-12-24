@@ -10,9 +10,10 @@ from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql as pg
-from sqlalchemy.ext.asyncio import AsyncEngine
 
+from babelshelf.modules.catalog.domain.genres import BY_CODE
 from babelshelf.modules.catalog.domain.model import Edition, EditionCandidate, EditionSource
+from babelshelf.shared.database import ModuleDatabase
 from babelshelf.shared.ids import uuid7
 
 metadata = sa.MetaData(schema="catalog")
@@ -45,7 +46,7 @@ genres = sa.Table(
     "genres",
     metadata,
     sa.Column("id", sa.SmallInteger, primary_key=True),
-    sa.Column("name", sa.String(64)),
+    sa.Column("code", sa.String(32)),
 )
 
 edition_genres = sa.Table(
@@ -57,13 +58,13 @@ edition_genres = sa.Table(
 
 
 class SqlEditionRepository:
-    def __init__(self, engine: AsyncEngine) -> None:
-        self._engine = engine
+    def __init__(self, database: ModuleDatabase) -> None:
+        self._database = database
 
     async def upsert(self, candidates: Sequence[EditionCandidate]) -> list[Edition]:
         result: list[Edition] = []
         seen: set[uuid.UUID] = set()
-        async with self._engine.begin() as conn:
+        async with self._database.transaction() as conn:
             for candidate in candidates:
                 edition_id = await _upsert_one(conn, candidate)
                 if edition_id in seen:
@@ -80,15 +81,15 @@ class SqlEditionRepository:
     async def get_many(self, edition_ids: Sequence[uuid.UUID]) -> list[Edition]:
         if not edition_ids:
             return []
-        genre_names = (
-            sa.select(sa.func.coalesce(sa.func.array_agg(genres.c.name), sa.literal([])))
+        genre_codes = (
+            sa.select(sa.func.coalesce(sa.func.array_agg(genres.c.code), sa.literal([])))
             .select_from(edition_genres.join(genres, genres.c.id == edition_genres.c.genre_id))
             .where(edition_genres.c.edition_id == editions.c.id)
             .scalar_subquery()
         )
-        async with self._engine.connect() as conn:
+        async with self._database.transaction() as conn:
             rows = await conn.execute(
-                sa.select(editions, genre_names.label("genres")).where(
+                sa.select(editions, genre_codes.label("genres")).where(
                     editions.c.id.in_(edition_ids)
                 )
             )
@@ -136,17 +137,18 @@ async def _upsert_one(conn: Any, candidate: EditionCandidate) -> uuid.UUID:
     return uuid.UUID(str(existing))
 
 
-async def _link_genres(conn: Any, edition_id: uuid.UUID, names: Sequence[str]) -> None:
-    for name in names:
-        await conn.execute(pg.insert(genres).values(name=name).on_conflict_do_nothing())
-        genre_id = (
-            await conn.execute(sa.select(genres.c.id).where(genres.c.name == name))
-        ).scalar_one()
-        await conn.execute(
-            pg.insert(edition_genres)
-            .values(edition_id=edition_id, genre_id=genre_id)
-            .on_conflict_do_nothing()
-        )
+async def _link_genres(conn: Any, edition_id: uuid.UUID, codes: Sequence[str]) -> None:
+    if not codes:
+        return
+    # Жанри задає перше джерело: інше могло б додати власні й перевищити ліміт у 3 жанри.
+    linked = sa.select(edition_genres.c.genre_id).where(edition_genres.c.edition_id == edition_id)
+    if (await conn.execute(linked.limit(1))).first() is not None:
+        return
+    await conn.execute(
+        pg.insert(edition_genres)
+        .values([{"edition_id": edition_id, "genre_id": BY_CODE[code].id} for code in codes])
+        .on_conflict_do_nothing()
+    )
 
 
 def _to_edition(edition_id: uuid.UUID, c: EditionCandidate) -> Edition:
