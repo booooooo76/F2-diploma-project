@@ -5,6 +5,7 @@
 """
 
 import logging
+import socket
 from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any, cast
@@ -110,6 +111,14 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ProblemError, _handle_problem)
     app.add_exception_handler(StarletteHTTPException, _handle_http)
     app.add_exception_handler(RequestValidationError, _handle_validation)
-    for database_error in (DBAPIError, PoolTimeoutError, ConnectionRefusedError):
+    # Збої мережі до PostgreSQL asyncpg піднімає без обгортки SQLAlchemy: відмова або розрив
+    # з’єднання, невідоме ім’я хоста (контейнер зупинено), тайм-аут (сервер завис).
+    for database_error in (
+        DBAPIError,
+        PoolTimeoutError,
+        ConnectionError,
+        socket.gaierror,
+        TimeoutError,
+    ):
         app.add_exception_handler(database_error, _handle_database)
     app.add_exception_handler(Exception, _handle_unexpected)

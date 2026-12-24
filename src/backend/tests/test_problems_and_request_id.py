@@ -1,7 +1,9 @@
 """RequestContextMiddleware і ProblemDetailsHandler (таблиця 2.3 пояснювальної записки)."""
 
+import socket
 import uuid
 
+import pytest
 from fastapi import FastAPI
 
 from babelshelf.shared.request_context import REQUEST_ID_HEADER
@@ -68,3 +70,23 @@ def test_validation_error_lists_fields(make_client: ClientFactory) -> None:
 
     assert response.status_code == 422
     assert response.json()["errors"][0]["field"] == "query.pages"
+
+
+@pytest.mark.parametrize(
+    "error", [ConnectionRefusedError(), ConnectionResetError(), socket.gaierror(), TimeoutError()]
+)
+def test_unreachable_database_returns_503_with_retry_after(
+    make_client: ClientFactory, error: OSError
+) -> None:
+    client = make_client()
+    app = client.app
+    assert isinstance(app, FastAPI)
+
+    @app.get("/query")
+    async def query() -> None:
+        raise error
+
+    response = client.get("/query")
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "2"

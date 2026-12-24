@@ -42,5 +42,9 @@ async def get_health(request: Request) -> HealthStatus | JSONResponse:
     )
     failed = [name for name, ok in zip(probes, results, strict=True) if not ok]
     if failed:
-        return problem_response(503, detail="Unavailable: " + ", ".join(sorted(failed)))
+        return problem_response(
+            503,
+            detail="Unavailable: " + ", ".join(sorted(failed)),
+            headers={"Retry-After": "5"},
+        )
     return HealthStatus(status="ok")
