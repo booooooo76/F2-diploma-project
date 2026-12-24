@@ -11,6 +11,30 @@
 		-Server
 	}
 
+	# Політика за підрозділом 2.4.6: скрипти й стилі — лише власні. Open Library
+	# переадресовує частину обкладинок на archive.org.
+	@page not path /api/*
+	header @page Content-Security-Policy "default-src 'self'; img-src 'self' https://books.google.com https://covers.openlibrary.org https://archive.org https://*.archive.org; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+
+	# Імена файлів збірки містять хеш вмісту; index.html щоразу звіряється з сервером.
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+	@html not path /api/* /assets/*
+	header @html Cache-Control "no-cache"
+
+	# Ліміти тіла запиту (таблиця 2.8); перевищення — 413.
+	@scan path /api/v1/scan-jobs
+	request_body @scan {
+		max_size 10MB
+	}
+	@body {
+		path /api/*
+		not path /api/v1/scan-jobs
+	}
+	request_body @body {
+		max_size 256KB
+	}
+
 	handle /api/* {
 		reverse_proxy {$API_UPSTREAM:api:8000}
 	}
