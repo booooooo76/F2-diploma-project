@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from babelshelf.config import Settings
 from babelshelf.main import create_app
 from babelshelf.shared.infrastructure import Probe
+from tests.contract import check_response
 
 
 async def ok_probe() -> None:
@@ -80,4 +81,5 @@ def api(migrated_database: str) -> Iterator[TestClient]:
 
     app_settings = Settings(environment="test", database_url=migrated_database, redis_url=REDIS_URL)
     with TestClient(create_app(app_settings), base_url="https://testserver") as client:
+        client.event_hooks = {"response": [check_response]}
         yield client

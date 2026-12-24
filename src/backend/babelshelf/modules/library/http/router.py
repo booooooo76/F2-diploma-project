@@ -93,7 +93,12 @@ def _parse_if_match(value: str) -> int:
     return int(match.group(1))
 
 
-@router.get("", operation_id="listLibraryEntries", response_model=LibraryEntryPageResponse)
+@router.get(
+    "",
+    operation_id="listLibraryEntries",
+    response_model=LibraryEntryPageResponse,
+    response_model_exclude_none=True,
+)
 async def list_entries(
     module: Module,
     user: User,
@@ -123,14 +128,20 @@ async def add_entry(
             raise ProblemError(404, "Not Found", "Edition not found") from None
         except EditionAlreadyInLibraryError:
             raise ProblemError(409, "Conflict", "Edition is already in the library") from None
-        return 201, LibraryEntryResponse.of(added).model_dump(mode="json", by_alias=True)
+        response = LibraryEntryResponse.of(added)
+        return 201, response.model_dump(mode="json", by_alias=True, exclude_none=True)
 
     return await module.idempotency.run(
         user.id, "addLibraryEntry", idempotency_key, body.model_dump(mode="json"), action
     )
 
 
-@router.patch("/{entry_id}", operation_id="updateLibraryEntry", response_model=LibraryEntryResponse)
+@router.patch(
+    "/{entry_id}",
+    operation_id="updateLibraryEntry",
+    response_model=LibraryEntryResponse,
+    response_model_exclude_none=True,
+)
 async def update_entry(
     entry_id: uuid.UUID,
     body: LibraryEntryPatch,

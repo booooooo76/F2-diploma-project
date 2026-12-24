@@ -41,7 +41,12 @@ def _invalid(field: str, message: str) -> ProblemError:
     return ProblemError(422, "Validation Failed", errors=[{"field": field, "message": message}])
 
 
-@router.get("", operation_id="searchEditions", response_model=EditionSearchResponse)
+@router.get(
+    "",
+    operation_id="searchEditions",
+    response_model=EditionSearchResponse,
+    response_model_exclude_none=True,
+)
 async def search_editions(
     service: Service,
     _: User,
@@ -67,7 +72,12 @@ async def search_editions(
     return EditionSearchResponse(items=[EditionResponse.of(e) for e in found[:limit]])
 
 
-@router.get("/{edition_id}", operation_id="getEdition", response_model=EditionResponse)
+@router.get(
+    "/{edition_id}",
+    operation_id="getEdition",
+    response_model=EditionResponse,
+    response_model_exclude_none=True,
+)
 async def get_edition(edition_id: uuid.UUID, service: Service, _: User) -> EditionResponse:
     try:
         return EditionResponse.of(await service.get(edition_id))
