@@ -804,7 +804,7 @@ components:
       enum: [todo, in_progress, done]
     EventType:
       type: string
-      enum: [library_entry_added, library_entry_status_changed, reading_session_logged, note_created, scan_completed]
+      enum: [library_entry_added, library_entry_status_changed, library_entry_finished, reading_session_logged, note_created, scan_completed]
 
     RegisterRequest:
       type: object
@@ -1099,6 +1099,7 @@ components:
       properties:
         xp: { type: integer, minimum: 0, maximum: 1000 }
         xpPerPage: { type: integer, minimum: 0, maximum: 100, default: 0 }
+        dailyXpLimit: { type: integer, minimum: 1, maximum: 10000, description: 'Відсутнє — без обмеження' }
         active: { type: boolean }
       additionalProperties: false
     XpRule:
@@ -1108,6 +1109,7 @@ components:
         eventType: { $ref: '#/components/schemas/EventType' }
         xp: { type: integer }
         xpPerPage: { type: integer }
+        dailyXpLimit: { type: integer }
         active: { type: boolean }
         version: { type: integer, minimum: 1 }
         updatedAt: { type: string, format: date-time }

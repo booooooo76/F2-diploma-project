@@ -34,7 +34,7 @@
 - **Відкладена узгодженість (eventual consistency).** Показники гейміфікації відстають від даних модулів-джерел на p95 ≤ 5 с. Відповідь `GET /api/v1/gamification/profile` містить поле `updatedAt`; після запису сесії клієнт показує стан «показники оновлюються», доки `updatedAt` не стане пізнішим за час запису. Операції, що потребують строгої узгодженості (додавання підтверджених кандидатів до бібліотеки), виконуються однією локальною транзакцією без подій.
 - **Єдина точка відмови (SPOF).** Усі контейнери працюють на одній віртуальній машині; Apache Kafka і PostgreSQL мають по одному екземпляру. Рішення відповідає цільовій доступності 99,0 % (до 7 год 18 хв простою на місяць, [SRS-NFR-REL-01](srs.md#srs-nfr-rel-01)). Наслідки відмов обмежено: недоступність Kafka не блокує запис даних — події накопичуються в outbox і публікуються після відновлення брокера; недоступність Redis переводить кінцеві точки автентифікації і сканера у відповідь 503 (fail-closed), решта API працює без кешу; PostgreSQL відновлюється з щоденної резервної копії (RPO ≤ 24 год, [SRS-NFR-OPS-02](srs.md#srs-nfr-ops-02)). Усі контейнери мають перевірку стану (healthcheck) і політику перезапуску `unless-stopped`.
 - **Каскадні збої синхронних викликів.** Єдина синхронна мережева залежність запитів клієнта — бібліографічні API. Кожен виклик має таймаут 3 с; виконується не більше 3 спроб із затримками 0,5 с і 1 с між ними. Після розмикання Circuit Breaker (≥ 50 % помилок серед ≥ 10 викликів у вікні 30 с) запити протягом 30 с одразу надсилаються до Open Library. Тому найгірша тривалість пошуку становить 13,5 с за замкненого Circuit Breaker і 3 с за розімкненого, а обробники API не вичерпуються очікуванням недоступного сервісу ([алгоритм 3](#algorithms)).
-- **Ресурсна зв’язність через спільний екземпляр СУБД.** Модулі ізольовано логічно, але не фізично: тривалий запит одного модуля впливає на інші. Для ролей СУБД модулів встановлено `statement_timeout` 2 с (для ролі перебудови проєкцій — 10 хв), а кожен модуль використовує власний пул з’єднань обмеженого розміру.
+- **Ресурсна зв’язність через спільний екземпляр СУБД.** Модулі ізольовано логічно, але не фізично: тривалий запит одного модуля впливає на інші. Роль СУБД модуля і `statement_timeout` 2 с (для ролі перебудови проєкцій — 10 хв) встановлюються на початку кожної транзакції командою рівня транзакції, а розмір спільного пулу з’єднань обмежено. Окремий пул на модуль не використано: він унеможливив би одну локальну транзакцію для операцій, що змінюють дані двох модулів.
 - **Еволюція схем подій.** Споживач залежить від структури подій. Кожна подія має атрибут `schema_version`; дозволено лише зворотно сумісні зміни (додавання необов’язкових полів), несумісна зміна вимагає нового типу події. Подія з непідтримуваною версією переміщується в DLQ і не блокує партицію ([алгоритм 2](#algorithms)).
 - **Витрати (FinOps).** Ліміти пам’яті контейнерів за [SRS-NFR-SCAL-02](srs.md#srs-nfr-scal-02) разом зі службовими контейнерами (Redis, MinIO, Outbox Relay, Gamification Consumer, Caddy, засоби моніторингу) становлять близько 6,4 ГБ, тому система розгортається на одній віртуальній машині з 4 vCPU і 8 ГБ RAM без платних керованих сервісів. Бібліографічні API використовуються в межах безкоштовної добової квоти Google Books; кешування результатів на 7 діб, а порожніх результатів — на 1 год, зменшує кількість зовнішніх викликів.
 
@@ -489,7 +489,7 @@ flowchart TD
 
 1. Якщо `E.schema_version > V_max OR E.user_id = NULL`, подія публікується в DLQ з причиною `unsupported_event` і перехід до кроку 9.
 2. `a := 0`. Початок транзакції: `r := ProcessedEvents.InsertIgnore(G, E.id)`. Якщо `r = 0` (подію вже оброблено), транзакція відкочується і перехід до кроку 9.
-3. `Rule := XpRules.Get(E.event_type)`; `p := E.payload.pages`. Якщо `Rule = NULL OR Rule.active = FALSE`, то `xp := 0`, інакше `xp := Rule.xp + Rule.xp_per_page × p`.
+3. `Rule := XpRules.Get(E.event_type)`; `p := E.payload.pages`. Якщо `Rule = NULL OR Rule.active = FALSE`, то `xp := 0`, інакше `xp := Rule.xp + Rule.xp_per_page × p`. Якщо задано денний ліміт, то `xp := MIN(xp, Rule.daily_xp_limit − XpDaily.Get(E.user_id, E.event_type, E.payload.local_date))`; нараховане значення додається до `XpDaily` ([специфікація подій](events.md)).
 4. `P := Profiles.GetForUpdate(E.user_id)`; `P.xp := P.xp + xp`; `P.level := ⌊√(P.xp / 100)⌋ + 1`.
 5. Якщо `E.event_type = 'reading_session_logged'`: `ReadingDays.InsertIgnore(E.user_id, E.payload.local_date)`; для `g = 0..|E.payload.genre_ids| − 1`: `Skill.pages_read := Skill.pages_read + p`, `Skill.level := ⌊Skill.pages_read / 500⌋` для жанру `E.payload.genre_ids[g]`.
 6. Обчислення серії: `d := Today(E.payload.timezone)`; `s := 0`; `c := 0`. Якщо день `d` не містить читання, то `d := d − 1` (серія не втрачається до кінця поточного дня). Поки `ReadingDays.Exists(E.user_id, d) AND c < 3650`: `s := s + 1`; `d := d − 1`; `c := c + 1`. `P.current_streak := s`; `P.longest_streak := MAX(P.longest_streak, s)`; `P.last_reading_date := MAX(P.last_reading_date, E.payload.local_date)`.
@@ -512,7 +512,7 @@ flowchart TD
   D1 -- Ні --> P1["Rule := XpRules.Get(E.event_type)<br/>p := E.payload.pages"]
   P1 --> D2{"Rule = NULL OR Rule.active = FALSE"}
   D2 -- Так --> X0["xp := 0"]
-  D2 -- Ні --> X1["xp := Rule.xp + Rule.xp_per_page × p"]
+  D2 -- Ні --> X1["xp := Rule.xp + Rule.xp_per_page × p<br/>xp := MIN(xp, залишок денного ліміту)"]
   X0 --> P2
   X1 --> P2["P := Profiles.GetForUpdate(E.user_id)<br/>P.xp := P.xp + xp<br/>P.level := ⌊√(P.xp / 100)⌋ + 1"]
   P2 --> D3{"E.event_type = 'reading_session_logged'"}
@@ -717,7 +717,7 @@ flowchart TD
 - **Асинхронне розпізнавання.** `POST /scan-jobs` повертає 202 Accepted і заголовок Location; клієнт опитує `GET /scan-jobs/{jobId}` з інтервалом із заголовка Retry-After.
 - **Захист від IDOR.** Запит до ресурсу іншого користувача повертає 404 ([SRS-NFR-SEC-06](srs.md#srs-nfr-sec-06)).
 
-Асинхронна взаємодія між контейнерами (Outbox Relay → Apache Kafka → Gamification Consumer) використовує конверт CloudEvents 1.0: атрибути `id` (= `outbox_events.id`), `type` (= `event_type`), `subject` (= `user_id`), `time`, `dataschema` (версія схеми). Поле `data` події `reading_session_logged` містить `session_id`, `library_entry_id`, `local_date`, `timezone`, `pages` (= `page_to` − `page_from` + 1) і `genre_ids`, що потрібні алгоритму 2 (підрозділ [2.3.3](#algorithms)) без додаткових запитів до інших модулів.
+Асинхронна взаємодія між контейнерами (Outbox Relay → Apache Kafka → Gamification Consumer) використовує конверт CloudEvents 1.0: атрибути `id` (= `outbox_events.id`), `type` (= `event_type`), `subject` (= `user_id`), `time`, `dataschema` (версія схеми). Поле `data` події `reading_session_logged` містить `session_id`, `library_entry_id`, `local_date`, `timezone`, `pages` (= `page_to` − `page_from` + 1) і `genre_ids`, що потрібні алгоритму 2 (підрозділ [2.3.3](#algorithms)) без додаткових запитів до інших модулів. Склад `data` кожного типу події та правила їх урахування визначає [специфікація доменних подій](events.md).
 
 ### 2.5.2 Топологія інтерфейсних маршрутів
 
@@ -1212,7 +1212,9 @@ erDiagram
   }
   genres {
     smallint id PK
+    varchar code UK
     varchar name UK
+    varchar branch "гілка дерева навичок"
   }
   edition_genres {
     uuid edition_id PK, FK
@@ -1224,6 +1226,7 @@ erDiagram
     uuid edition_id FK "логічний, модуль catalog"
     entry_status status
     int version "оптимістичне блокування"
+    timestamptz finished_at "NULL, перше завершення"
     timestamptz added_at
     timestamptz updated_at
   }
@@ -1301,6 +1304,7 @@ erDiagram
   outbox_events ||--o{ processed_events : "обробляється"
   users ||--|| player_profiles : "має"
   users ||--o{ reading_days : "читав"
+  users ||--o{ xp_daily : "накопичує"
   users ||--o{ genre_skills : "розвиває"
   genres ||--o{ genre_skills : "визначає"
   users ||--o{ user_achievements : "отримує"
@@ -1328,10 +1332,17 @@ erDiagram
     event_type event_type PK
     int xp "0..1000"
     int xp_per_page "0..100"
+    int daily_xp_limit "NULL, 1..10000"
     boolean active
     int version
     uuid updated_by FK
     timestamptz updated_at
+  }
+  xp_daily {
+    uuid user_id PK, FK
+    event_type event_type PK
+    date day PK
+    int xp "CHECK >= 0"
   }
   player_profiles {
     uuid user_id PK, FK
@@ -1406,7 +1417,7 @@ erDiagram
 | `action_status` | `todo`, `in_progress`, `done` | `practical_actions.status` |
 | `scan_status` | `queued`, `processing`, `completed`, `failed` | `scan_jobs.status` |
 | `scan_error_code` | `image_unreadable`, `no_text_detected`, `catalog_unavailable`, `processing_timeout` | `scan_jobs.error_code` |
-| `event_type` | `library_entry_added`, `library_entry_status_changed`, `reading_session_logged`, `note_created`, `scan_completed` | `outbox_events.event_type`, `xp_rules.event_type` |
+| `event_type` | `library_entry_added`, `library_entry_status_changed`, `library_entry_finished`, `reading_session_logged`, `note_created`, `scan_completed` | `outbox_events.event_type`, `xp_rules.event_type` |
 | `notification_type` | `achievement_awarded`, `streak_at_risk`, `streak_lost` | `notifications.type` |
 | `rebuild_status` | `running`, `completed`, `failed` | `projection_rebuilds.status` |
 
@@ -1465,7 +1476,8 @@ erDiagram
 | editions | `cover_url` | TEXT | NULL | URL обкладинки з джерела |
 | editions | `source`, `source_id` | edition_source, VARCHAR(64) | NOT NULL, UNIQUE (`source`, `source_id`) | Джерело і зовнішній ідентифікатор; запобігає дублюванню під час імпорту |
 | editions | `created_at`, `updated_at` | TIMESTAMPTZ | NOT NULL | Час створення і зміни |
-| genres | `id`, `name` | SMALLINT, VARCHAR(64) | PK; UNIQUE | Довідник жанрів для рівнів навичок |
+| genres | `id`, `code`, `name` | SMALLINT, VARCHAR(32), VARCHAR(64) | PK; UNIQUE; UNIQUE | Фіксований довідник із 20 жанрів для рівнів навичок ([специфікація подій](events.md)) |
+| genres | `branch` | VARCHAR(32) | NOT NULL | Гілка дерева навичок |
 | edition_genres | `edition_id`, `genre_id` | UUID, SMALLINT | PK (`edition_id`, `genre_id`), FK | Зв’язок M:N видань і жанрів |
 
 **library.library_entries** — записи особистої бібліотеки ([SRS-FUN-08](srs.md#srs-fun-08), [SRS-FUN-09](srs.md#srs-fun-09), [SRS-FUN-13](srs.md#srs-fun-13)).
@@ -1477,6 +1489,7 @@ erDiagram
 | `edition_id` | UUID | NOT NULL, логічний FK → catalog.editions; UNIQUE (`user_id`, `edition_id`) | Видання; одне видання — один запис у бібліотеці користувача |
 | `status` | entry_status | NOT NULL | Статус читання |
 | `version` | INTEGER | NOT NULL, DEFAULT 1 | Версія для оптимістичного блокування (ETag / If-Match) |
+| `finished_at` | TIMESTAMPTZ | NULL | Час першого переходу у статус `finished`; після встановлення не змінюється |
 | `added_at`, `updated_at` | TIMESTAMPTZ | NOT NULL | Час додавання і зміни |
 
 **reading.reading_sessions** — сесії читання ([SRS-FUN-15](srs.md#srs-fun-15), [SRS-FUN-16](srs.md#srs-fun-16)).
@@ -1548,6 +1561,9 @@ erDiagram
 | processed_events | `processed_at` | TIMESTAMPTZ | NOT NULL | Час обробки |
 | xp_rules | `event_type` | event_type | PK | Тип події |
 | xp_rules | `xp`, `xp_per_page` | INTEGER | NOT NULL, CHECK 0..1000; 0..100 | Нарахування за подію і за сторінку |
+| xp_rules | `daily_xp_limit` | INTEGER | NULL, CHECK 1..10000 | Найбільший досвід за тип події на день; NULL — без обмеження |
+| xp_daily | `user_id`, `event_type`, `day` | UUID, event_type, DATE | PK (`user_id`, `event_type`, `day`) | День у часовому поясі користувача |
+| xp_daily | `xp` | INTEGER | NOT NULL, CHECK `xp` ≥ 0 | Досвід, нарахований за день |
 | xp_rules | `active`, `version`, `updated_by`, `updated_at` | BOOLEAN, INTEGER, UUID, TIMESTAMPTZ | NOT NULL | Стан правила і аудит змін адміністратором |
 | player_profiles | `user_id` | UUID | PK | Профіль гравця |
 | player_profiles | `xp`, `level` | BIGINT, SMALLINT | NOT NULL, CHECK `xp` ≥ 0 | Досвід і рівень |
@@ -1625,6 +1641,6 @@ erDiagram
 
 У розділі обґрунтовано і спроєктовано архітектуру системи Babelshelf. Обрано подієво-орієнтований модульний моноліт: сім модулів за обмеженими контекстами в одному API-застосунку і три окремі процеси — Scanner Worker, Outbox Relay і Gamification Consumer. Такий поділ виконує вимоги до затримки запитів (p95 ≤ 300 мс для читання, 202 Accepted не довше 1 с для прийому зображення) і до масштабування обробників без розподілених транзакцій; вибір брокера подій зафіксовано в ADR-001. Ризики стилю — відкладену узгодженість показників гейміфікації, єдину точку відмови і залежність від зовнішніх бібліографічних API — обмежено механізмами Transactional Outbox, Circuit Breaker з резервним джерелом і відмовою в обслуговуванні критичних кінцевих точок за недоступності Redis.
 
-Архітектуру деталізовано за моделлю C4 на трьох рівнях. Для Scanner Worker і API-застосунку описано компоненти, їхні інтерфейси й інваріанти, для трьох критичних вузлів — алгоритми з блок-схемами. Контур безпеки охоплює модель загроз STRIDE і всі десять ризиків OWASP API Security Top 10 (2023). Контракт OpenAPI 3.1 містить 29 операцій; карту маршрутів, потоки даних і мережеві обмеження узгоджено з контрактом. Поведінку системи описано діаграмою прецедентів і специфікаціями двох наскрізних прецедентів з альтернативними і виключними потоками. Модель даних налічує 25 таблиць у 8 схемах PostgreSQL.
+Архітектуру деталізовано за моделлю C4 на трьох рівнях. Для Scanner Worker і API-застосунку описано компоненти, їхні інтерфейси й інваріанти, для трьох критичних вузлів — алгоритми з блок-схемами. Контур безпеки охоплює модель загроз STRIDE і всі десять ризиків OWASP API Security Top 10 (2023). Контракт OpenAPI 3.1 містить 29 операцій; карту маршрутів, потоки даних і мережеві обмеження узгоджено з контрактом. Поведінку системи описано діаграмою прецедентів і специфікаціями двох наскрізних прецедентів з альтернативними і виключними потоками. Модель даних налічує 26 таблиць у 8 схемах PostgreSQL.
 
 Наскрізний інтеграційний аудит виявив і усунув дев’ять розбіжностей між моделлю даних, контрактом API, алгоритмами, сценаріями і вимогами. Якість тексту документації перевіряє markdownlint у GitHub Actions під час кожного Pull Request. Результати розділу є вихідними даними для розділу 3: реалізації модулів у порядку календарного плану, починаючи з базової функціональності серверної та клієнтської частин.
