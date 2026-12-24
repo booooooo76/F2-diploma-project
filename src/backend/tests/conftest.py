@@ -72,7 +72,8 @@ def api(migrated_database: str) -> Iterator[TestClient]:
     execute_sql(
         migrated_database,
         "TRUNCATE identity.auth_events, identity.refresh_tokens, identity.users, "
-        "catalog.edition_genres, catalog.genres, catalog.editions "
+        "catalog.edition_genres, catalog.editions, "
+        "library.library_entries, messaging.outbox_events "
         "RESTART IDENTITY CASCADE",
     )
     Redis.from_url(REDIS_URL).flushdb()

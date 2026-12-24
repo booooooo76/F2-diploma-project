@@ -1,0 +1,1 @@
+"""Адаптери модуля library: PostgreSQL."""
