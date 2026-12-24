@@ -12,6 +12,8 @@ from typing import Any, cast
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from babelshelf.shared.request_context import REQUEST_ID_HEADER, current_request_id
@@ -85,6 +87,20 @@ async def _handle_validation(_: Request, exc: Exception) -> JSONResponse:
     return problem_response(422, "Validation Failed", errors=errors)
 
 
+_UNAVAILABLE_SQLSTATES = ("08", "53", "57")
+"""Класи SQLSTATE: розрив з’єднання, брак ресурсів, скасування за statement_timeout."""
+
+
+async def _handle_database(request: Request, exc: Exception) -> JSONResponse:
+    """Тимчасова недоступність PostgreSQL — 503 з Retry-After; інші помилки SQL — 500."""
+    if isinstance(exc, DBAPIError):
+        sqlstate = str(getattr(exc.orig, "sqlstate", None) or "")
+        if not exc.connection_invalidated and not sqlstate.startswith(_UNAVAILABLE_SQLSTATES):
+            return await _handle_unexpected(request, exc)
+    logger.warning("Database unavailable, request_id=%s", current_request_id(), exc_info=exc)
+    return problem_response(503, headers={"Retry-After": "2"})
+
+
 async def _handle_unexpected(_: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error, request_id=%s", current_request_id(), exc_info=exc)
     return problem_response(500)
@@ -94,4 +110,6 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ProblemError, _handle_problem)
     app.add_exception_handler(StarletteHTTPException, _handle_http)
     app.add_exception_handler(RequestValidationError, _handle_validation)
+    for database_error in (DBAPIError, PoolTimeoutError, ConnectionRefusedError):
+        app.add_exception_handler(database_error, _handle_database)
     app.add_exception_handler(Exception, _handle_unexpected)
