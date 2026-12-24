@@ -202,7 +202,11 @@ def map_open_library_doc(
 
     isbns = [str(v) for v in doc.get("isbn") or []]
     valid = [i for i in isbns if is_valid_isbn13(i)]
-    isbn13 = preferred_isbn if preferred_isbn in valid else (valid[0] if valid else None)
+    # Запис описує твір, а ``isbn`` містить коди всіх його видань різними мовами. Довільний
+    # код приписав би твору чужий переклад, тому беремо лише шуканий або єдиний.
+    isbn13 = preferred_isbn if preferred_isbn in valid else None
+    if isbn13 is None and len(set(valid)) == 1:
+        isbn13 = valid[0]
 
     languages = doc.get("language") or []
     language = _OL_LANGUAGES.get(str(languages[0])) if languages else None

@@ -126,5 +126,5 @@ class CatalogService:
 
 
 def _cache_key(raw: str) -> str:
-    # v2: з 0005 у кеші лежать коди довідника жанрів, а не категорії джерел.
-    return "catalog:search:v2:" + hashlib.sha256(raw.encode()).hexdigest()
+    # v3: у кеші лежать збережені видання, а не відповіді джерел.
+    return "catalog:search:v3:" + hashlib.sha256(raw.encode()).hexdigest()

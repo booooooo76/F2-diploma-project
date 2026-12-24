@@ -176,3 +176,11 @@ async def test_other_client_errors_mean_nothing_found() -> None:
     source = GoogleBooksSource(_client(lambda _: httpx2.Response(400)))
 
     assert await source.search("кобзар", 5) == []
+
+
+def test_open_library_text_search_does_not_take_isbn_of_random_edition() -> None:
+    """Твір має коди всіх видань: чужий код приєднав би його до іншого перекладу."""
+    assert map_open_library_doc(OPEN_LIBRARY_DOC).isbn13 is None  # type: ignore[union-attr]
+    single = map_open_library_doc({**OPEN_LIBRARY_DOC, "isbn": ["9780306406157"]})
+    assert single is not None
+    assert single.isbn13 == "9780306406157"
