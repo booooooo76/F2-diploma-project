@@ -9,13 +9,11 @@ const entry: LibraryEntry = {
   id: '0190b1a2-0000-7000-8000-000000000003',
   edition: {
     id: '0190b1a2-0000-7000-8000-000000000002',
-    isbn13: null,
     title: 'Тіні забутих предків',
     authors: ['Михайло Коцюбинський'],
     language: 'uk',
     pageCount: 120,
     genres: ['Художня проза'],
-    coverUrl: null,
   },
   status: 'reading',
   addedAt: '2026-12-24T10:00:00Z',

@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 const auth = useAuthStore()
 const router = useRouter()
 const saving = ref(false)
+const error = ref<string | null>(null)
 
 const tones: { value: Tone; label: string; example: string }[] = [
   { value: 'classic', label: 'Класичний', example: 'Вітаємо! 7 днів поспіль — так тримати!' },
@@ -16,15 +17,24 @@ const tones: { value: Tone; label: string; example: string }[] = [
 
 async function chooseTone(tone: Tone) {
   saving.value = true
+  error.value = null
   try {
     await auth.setTone(tone)
+  } catch {
+    error.value = 'Не вдалося зберегти тон.'
   } finally {
     saving.value = false
   }
 }
 
 async function logout() {
-  await auth.logout()
+  error.value = null
+  try {
+    await auth.logout()
+  } catch {
+    error.value = 'Не вдалося вийти: сервер не відповідає. Спробуйте ще раз.'
+    return
+  }
   await router.push('/login')
 }
 </script>
@@ -35,6 +45,7 @@ async function logout() {
       <h1 class="text-2xl font-bold">Профіль</h1>
       <button data-test="logout" class="text-sm underline" @click="logout">Вийти</button>
     </div>
+    <p v-if="error" data-test="error" role="alert" class="text-sm text-rose-700">{{ error }}</p>
     <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
       <dt class="text-stone-500">Пошта</dt>
       <dd data-test="user-email">{{ auth.user.email }}</dd>

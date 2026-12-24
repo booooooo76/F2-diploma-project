@@ -29,6 +29,11 @@ const router = createRouter({
       meta: { guestOnly: true },
     },
     {
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('@/views/PrivacyView.vue'),
+    },
+    {
       path: '/library',
       name: 'library',
       component: () => import('@/views/LibraryView.vue'),

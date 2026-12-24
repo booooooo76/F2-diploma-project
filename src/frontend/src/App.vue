@@ -1,9 +1,22 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+
+// Сесія завершилась під час роботи: повертаємо на вхід, а після нього — на ту саму сторінку.
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (!authenticated && route.meta.requiresAuth) {
+      void router.push({ name: 'login', query: { redirect: route.fullPath } })
+    }
+  },
+)
 </script>
 
 <template>
