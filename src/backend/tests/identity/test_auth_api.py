@@ -144,6 +144,32 @@ def test_srs_nfr_sec_04_auth_endpoints_limited_to_20_requests_per_minute_per_ip(
     assert statuses[20] == 429
 
 
+def test_srs_nfr_sec_05_api_limited_to_60_requests_per_minute_per_user(api: TestClient) -> None:
+    register(api)
+    headers = {"Authorization": f"Bearer {login(api).json()['accessToken']}"}
+
+    responses = [api.get("/api/v1/me", headers=headers) for _ in range(75)]
+
+    # Відро поповнюється на жетон за секунду, тому дозволено 60 і ще кілька запитів.
+    allowed = [r.status_code for r in responses].index(429)
+    assert 60 <= allowed < 75
+    assert int(responses[allowed].headers["retry-after"]) >= 1
+
+
+def test_srs_nfr_sec_10_security_events_keep_ip_and_request_id_but_no_personal_data(
+    api: TestClient,
+) -> None:
+    register(api)
+    request_id = login(api).headers["x-request-id"]
+
+    assert DATABASE_URL is not None
+    [row] = execute_sql(DATABASE_URL, "SELECT to_jsonb(e)::text FROM identity.auth_events e")
+
+    assert request_id in str(row[0])
+    assert "login_succeeded" in str(row[0])
+    assert "reader@example.com" not in str(row[0]).lower()
+
+
 # --- SRS-FUN-03: ротація refresh-токенів -------------------------------------------------
 
 
