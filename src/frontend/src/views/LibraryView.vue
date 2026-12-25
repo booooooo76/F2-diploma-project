@@ -10,7 +10,9 @@ import {
   type LibraryEntry,
   type LibraryPage,
 } from '@/api/library'
+import type { ReadingSession } from '@/api/reading'
 import EditionInfo from '@/components/EditionInfo.vue'
+import SessionForm from '@/components/SessionForm.vue'
 
 const TABS: { status: EntryStatus; label: string; empty: string }[] = [
   { status: 'reading', label: 'Читаю', empty: 'Зараз ви нічого не читаєте.' },
@@ -28,6 +30,12 @@ const page = ref(1)
 const data = ref<LibraryPage | null>(null)
 const error = ref<string | null>(null)
 const busyId = ref<string | null>(null)
+const sessionFor = ref<string | null>(null)
+const notice = ref<string | null>(null)
+
+/** Прочитану чи покинуту книгу спершу треба повернути до читання. */
+const canLogSession = (entry: LibraryEntry) =>
+  entry.status === 'reading' || entry.status === 'planned'
 
 const current = computed(() => TABS.find((t) => t.status === tab.value)!)
 const pages = computed(() =>
@@ -52,12 +60,25 @@ function open(status: EntryStatus) {
   page.value = 1
   data.value = null
   error.value = null
+  notice.value = null
+  sessionFor.value = null
+}
+
+async function onSessionSaved(entry: LibraryEntry, session: ReadingSession) {
+  sessionFor.value = null
+  const pages = session.pageTo - session.pageFrom + 1
+  notice.value = `Сесію збережено. Сторінок: ${pages}, хвилин: ${session.durationMin}.`
+  if (entry.status === 'planned') notice.value += ' Книга тепер на вкладці «Читаю».'
+  if (session.pageTo === entry.edition.pageCount)
+    notice.value += ' Дочитали? Змініть статус на «Прочитано».'
+  await load()
 }
 
 async function move(entry: LibraryEntry, event: Event) {
   const select = event.target as HTMLSelectElement
   const status = select.value as EntryStatus
   error.value = null
+  notice.value = null
   busyId.value = entry.id
   try {
     await changeStatus(entry, status)
@@ -101,6 +122,10 @@ watch([tab, page], load, { immediate: true })
     </div>
 
     <p v-if="error" data-test="error" role="alert" class="text-sm text-rose-700">{{ error }}</p>
+    <p v-if="notice" data-test="notice" role="status" class="text-sm text-emerald-700">
+      {{ notice }}
+      <RouterLink to="/stats" class="underline">Статистика</RouterLink>
+    </p>
     <p v-if="data && data.total === 0" data-test="empty" class="text-stone-500">
       {{ current.empty }}
     </p>
@@ -108,19 +133,36 @@ watch([tab, page], load, { immediate: true })
     <ul v-if="data && data.items.length" class="divide-y divide-stone-200">
       <li v-for="entry in data.items" :key="entry.id" data-test="entry">
         <EditionInfo :edition="entry.edition">
-          <select
-            :value="entry.status"
-            :disabled="busyId === entry.id"
-            data-test="status"
-            aria-label="Статус"
-            class="rounded-md border border-stone-300 px-2 py-1 text-sm"
-            @change="move(entry, $event)"
-          >
-            <option v-for="(label, value) in STATUS_LABELS" :key="value" :value="value">
-              {{ label }}
-            </option>
-          </select>
+          <div class="flex flex-col items-end gap-2">
+            <select
+              :value="entry.status"
+              :disabled="busyId === entry.id"
+              data-test="status"
+              aria-label="Статус"
+              class="rounded-md border border-stone-300 px-2 py-1 text-sm"
+              @change="move(entry, $event)"
+            >
+              <option v-for="(label, value) in STATUS_LABELS" :key="value" :value="value">
+                {{ label }}
+              </option>
+            </select>
+            <button
+              v-if="canLogSession(entry) && sessionFor !== entry.id"
+              type="button"
+              data-test="log-session"
+              class="text-sm underline"
+              @click="sessionFor = entry.id"
+            >
+              Записати сесію
+            </button>
+          </div>
         </EditionInfo>
+        <SessionForm
+          v-if="sessionFor === entry.id"
+          :entry="entry"
+          @saved="onSessionSaved(entry, $event)"
+          @cancel="sessionFor = null"
+        />
       </li>
     </ul>
 

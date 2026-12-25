@@ -22,13 +22,18 @@ watch(
 <template>
   <div class="min-h-screen bg-stone-50 text-stone-900">
     <header class="border-b border-stone-200 bg-white">
-      <nav class="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+      <nav
+        class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3"
+      >
         <RouterLink to="/" class="text-xl font-semibold tracking-tight">Babelshelf</RouterLink>
-        <div class="flex gap-4 text-sm">
+        <div class="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm">
           <template v-if="auth.isAuthenticated">
             <RouterLink to="/library" data-test="nav-library">Бібліотека</RouterLink>
+            <RouterLink to="/stats" data-test="nav-stats">Статистика</RouterLink>
             <RouterLink to="/search" data-test="nav-search">Пошук книг</RouterLink>
-            <RouterLink to="/profile" data-test="nav-profile">{{ auth.user?.email }}</RouterLink>
+            <RouterLink to="/profile" data-test="nav-profile" class="max-w-48 truncate">{{
+              auth.user?.email
+            }}</RouterLink>
           </template>
           <template v-else>
             <RouterLink to="/login">Увійти</RouterLink>
