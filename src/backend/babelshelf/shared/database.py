@@ -20,6 +20,8 @@ _ENTER_ROLE = sa.text(
     "SELECT set_config('role', :role, true), set_config('statement_timeout', :timeout, true)"
 )
 
+_SWITCH_ROLE = sa.text("SELECT set_config('role', :role, true)")
+
 
 class ModuleDatabase:
     """Пул з’єднань, прив’язаний до одного модуля."""
@@ -39,6 +41,16 @@ class ModuleDatabase:
             await conn.close()
             raise
         return conn
+
+    @asynccontextmanager
+    async def role_in(self, conn: AsyncConnection) -> AsyncIterator[None]:
+        """Тимчасово ввімкнути роль цього модуля в транзакції, яку відкрив інший модуль."""
+        outer_role = await conn.scalar(sa.text("SELECT current_setting('role')"))
+        await conn.execute(_SWITCH_ROLE, {"role": self._role})
+        yield
+        # Після винятку повертати роль не потрібно: транзакцію буде відкочено, а роль діє
+        # лише до її кінця.
+        await conn.execute(_SWITCH_ROLE, {"role": outer_role})
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[AsyncConnection]:
@@ -66,6 +78,18 @@ class ModuleUnitOfWork:
     def _bind(self, conn: AsyncConnection) -> None:
         """Створити репозиторії модуля на цьому з’єднанні."""
         raise NotImplementedError
+
+    @classmethod
+    @asynccontextmanager
+    async def joined(cls, database: ModuleDatabase, conn: AsyncConnection) -> AsyncIterator[Self]:
+        """Змінити дані модуля в чужій транзакції: зберігаються зміни обох модулів або жодні.
+
+        Фіксує транзакцію лише той, хто її відкрив: ``commit()`` тут завершиться помилкою.
+        """
+        uow = cls(database)
+        uow._bind(conn)
+        async with database.role_in(conn):
+            yield uow
 
     async def __aenter__(self) -> Self:
         self._conn = await self._database.begin()

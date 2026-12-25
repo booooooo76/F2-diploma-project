@@ -11,7 +11,11 @@ from typing import Any
 
 from babelshelf.modules.catalog.api import Edition
 from babelshelf.modules.identity.api import CurrentUser
-from babelshelf.modules.library.application.ports import EditionCatalog, UnitOfWorkFactory
+from babelshelf.modules.library.application.ports import (
+    EditionCatalog,
+    LibraryTransaction,
+    UnitOfWorkFactory,
+)
 from babelshelf.modules.library.domain.errors import (
     EditionAlreadyInLibraryError,
     EntryNotFoundError,
@@ -101,15 +105,7 @@ class LibraryService:
             # Умова на версію гарантує, що між двома транзакціями запис не змінили.
             if not await uow.entries.save(changed, expected_version):
                 raise VersionConflictError(entry_id)
-            await uow.outbox.add(
-                _event(
-                    user,
-                    changed,
-                    now,
-                    EventType.LIBRARY_ENTRY_STATUS_CHANGED,
-                    {"from_status": current.status.value, "to_status": status.value},
-                )
-            )
+            await uow.outbox.add(_status_changed(user, current, changed, now))
             if changed.finished_at != current.finished_at:
                 await uow.outbox.add(
                     _event(
@@ -122,6 +118,30 @@ class LibraryService:
                 )
             await uow.commit()
         return EntryWithEdition(changed, edition)
+
+    # --- Для інших модулів (фасад api.py) ----------------------------------------------
+
+    async def get(self, user_id: uuid.UUID, entry_id: uuid.UUID) -> LibraryEntry | None:
+        async with self._uow() as uow:
+            return await uow.entries.get(user_id, entry_id)
+
+    async def start_reading(
+        self, tx: LibraryTransaction, user: CurrentUser, entry_id: uuid.UUID, now: datetime
+    ) -> None:
+        """Перевести запланований запис у «читаю» (UC-02, AF-02C).
+
+        Рядок блокується, тому з двох одночасних перших сесій подію запише лише одна.
+        """
+        current = await tx.entries.get(user.id, entry_id, for_update=True)
+        if current is None or current.status is not EntryStatus.PLANNED:
+            return
+        changed = current.with_status(EntryStatus.READING, now)
+        await tx.entries.save(changed, current.version)
+        await tx.outbox.add(_status_changed(user, current, changed, now))
+
+    async def count_finished(self, user_id: uuid.UUID, start: datetime, end: datetime) -> int:
+        async with self._uow() as uow:
+            return await uow.entries.count_finished(user_id, start, end)
 
     # --- Перегляд ---------------------------------------------------------------------
 
@@ -139,6 +159,18 @@ class LibraryService:
         if not found:
             raise UnknownEditionError(edition_id)
         return found[0]
+
+
+def _status_changed(
+    user: CurrentUser, before: LibraryEntry, after: LibraryEntry, now: datetime
+) -> DomainEvent:
+    return _event(
+        user,
+        after,
+        now,
+        EventType.LIBRARY_ENTRY_STATUS_CHANGED,
+        {"from_status": before.status.value, "to_status": after.status.value},
+    )
 
 
 def _event(
