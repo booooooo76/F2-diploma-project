@@ -46,6 +46,12 @@ def test_long_unique_passphrase_is_accepted() -> None:
     check_password("корінці на полиці 2026", COMPROMISED)
 
 
+@pytest.mark.parametrize("name", ["Europe", "America/Argentina", "", "../etc/passwd", "Factory"])
+def test_timezone_group_or_path_is_rejected(name: str) -> None:
+    with pytest.raises(InvalidTimezoneError):
+        check_timezone(name)
+
+
 def test_timezone_must_be_iana_identifier() -> None:
     check_timezone("Europe/Kyiv")
     with pytest.raises(InvalidTimezoneError):

@@ -5,6 +5,8 @@ import uuid
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from babelshelf.modules.catalog.domain.genres import BY_CODE
+
 
 class EditionSource(StrEnum):
     GOOGLE_BOOKS = "google_books"
@@ -28,6 +30,7 @@ class EditionCandidate:
     page_count: int | None = None
     cover_url: str | None = None
     genres: tuple[str, ...] = field(default=())
+    """Коди з довідника жанрів (``domain/genres.py``)."""
 
 
 @dataclass(frozen=True)
@@ -42,6 +45,12 @@ class Edition:
     page_count: int | None
     cover_url: str | None
     genres: tuple[str, ...]
+    """Коди з довідника жанрів (``domain/genres.py``)."""
+
+    @property
+    def genre_ids(self) -> list[int]:
+        """Номери жанрів для доменних подій (docs/events.md, розділ 5)."""
+        return [BY_CODE[code].id for code in self.genres]
 
 
 MIN_QUERY_LENGTH = 2

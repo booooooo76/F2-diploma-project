@@ -15,6 +15,7 @@ from babelshelf.modules.catalog.adapters.sources import (
 )
 from babelshelf.modules.catalog.adapters.sql import SqlEditionRepository
 from babelshelf.modules.catalog.application.search import CatalogService
+from babelshelf.shared.database import ModuleDatabase
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,6 @@ def build_catalog(settings: Settings, engine: AsyncEngine, redis: "Redis") -> Ca
         fallback=OpenLibrarySource(http),
         breaker=RedisCircuitBreaker(redis, "google_books"),
         cache=RedisSearchCache(redis),
-        editions=SqlEditionRepository(engine),
+        editions=SqlEditionRepository(ModuleDatabase(engine, "catalog")),
     )
     return CatalogModule(service=service, http=http)

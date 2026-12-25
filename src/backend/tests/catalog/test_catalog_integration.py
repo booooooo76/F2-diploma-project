@@ -7,6 +7,7 @@ CI не повинен залежати від інтернету й чужих 
 import asyncio
 import uuid
 from collections.abc import Callable, Coroutine
+from dataclasses import replace
 from typing import Any, TypeVar
 
 import pytest
@@ -19,6 +20,7 @@ from babelshelf.modules.catalog.adapters.sql import SqlEditionRepository
 from babelshelf.modules.catalog.application.search import CatalogService
 from babelshelf.modules.catalog.composition import CatalogModule
 from babelshelf.modules.catalog.domain.model import EditionSource
+from babelshelf.shared.database import ModuleDatabase
 from tests.catalog.fakes import FakeSource, candidate, down
 from tests.integration import DATABASE_URL, REDIS_URL, requires_infrastructure
 
@@ -97,7 +99,7 @@ def _install_catalog(api: TestClient, primary: FakeSource, fallback: FakeSource)
         fallback=fallback,
         breaker=RedisCircuitBreaker(app.state.redis, "google_books"),
         cache=RedisSearchCache(app.state.redis),
-        editions=SqlEditionRepository(app.state.engine),
+        editions=SqlEditionRepository(ModuleDatabase(app.state.engine, "catalog")),
         sleep=no_sleep,
     )
     app.state.catalog = CatalogModule(service=service, http=real.http)
@@ -123,10 +125,10 @@ def test_srs_fun_07_search_returns_editions_with_ids_and_genres(api: TestClient)
     assert uuid.UUID(item["id"])
     assert item["isbn13"] == "9780306406157"
     assert item["pageCount"] == 120
-    assert item["genres"] == ["Fiction"]
+    assert item["genres"] == ["Художня проза"]
     again = api.get(f"/api/v1/editions/{item['id']}", headers=headers)
     assert again.status_code == 200
-    assert again.json()["genres"] == ["Fiction"]
+    assert again.json()["genres"] == ["Художня проза"]
 
 
 def test_same_isbn_from_fallback_source_reuses_existing_edition(api: TestClient) -> None:
@@ -141,6 +143,55 @@ def test_same_isbn_from_fallback_source_reuses_existing_edition(api: TestClient)
     second = api.get("/api/v1/editions", params={"q": "другий"}, headers=headers).json()
 
     assert first["items"][0]["id"] == second["items"][0]["id"]
+
+
+def test_srs_fun_14_isbn_lookup_returns_the_edition(api: TestClient) -> None:
+    _install_catalog(
+        api, FakeSource("google", [candidate(isbn13="9780306406157")]), FakeSource("ol")
+    )
+
+    response = api.get("/api/v1/editions", params={"isbn": "9780306406157"}, headers=_token(api))
+
+    assert response.status_code == 200
+    assert [e["isbn13"] for e in response.json()["items"]] == ["9780306406157"]
+
+
+def test_google_books_metadata_replaces_open_library_and_search_shows_stored_data(
+    api: TestClient,
+) -> None:
+    work = replace(
+        candidate("OL1W", source=EditionSource.OPEN_LIBRARY, isbn13="9780306406157"),
+        title="The Last Wish",
+    )
+    edition = replace(candidate("g1", isbn13="9780306406157"), title="Останнє бажання")
+    _install_catalog(
+        api, FakeSource("google", down(), down(), down(), [edition]), FakeSource("ol", [work])
+    )
+    headers = _token(api)
+
+    first = api.get("/api/v1/editions", params={"q": "перший"}, headers=headers).json()["items"][0]
+    second = api.get("/api/v1/editions", params={"q": "другий"}, headers=headers).json()["items"][0]
+    stored = api.get(f"/api/v1/editions/{first['id']}", headers=headers).json()
+
+    assert first["title"] == "The Last Wish"
+    assert second["id"] == first["id"]
+    assert stored == second
+    assert stored["title"] == "Останнє бажання"
+
+
+def test_parallel_searches_save_same_editions_without_deadlock(migrated_database: str) -> None:
+    tag = uuid.uuid4().hex[:8]
+    found = [candidate(f"{tag}-{i}") for i in range(20)]
+
+    async def scenario() -> list[int]:
+        engine = create_async_engine(migrated_database, pool_size=6)
+        repository = SqlEditionRepository(ModuleDatabase(engine, "catalog"))
+        orders = [found, found[::-1], found[10:] + found[:10], found[::2] + found[1::2]]
+        saved = await asyncio.gather(*(repository.upsert(order) for order in orders))
+        await engine.dispose()
+        return [len(editions) for editions in saved]
+
+    assert run(scenario) == [20, 20, 20, 20]
 
 
 def test_search_requires_token_and_exactly_one_query_parameter(api: TestClient) -> None:
@@ -178,7 +229,8 @@ def test_engine_is_reachable_for_direct_repository_use() -> None:
 
     async def scenario() -> int:
         engine = create_async_engine(DATABASE_URL)
-        found = await SqlEditionRepository(engine).get_many([uuid.uuid4()])
+        repository = SqlEditionRepository(ModuleDatabase(engine, "catalog"))
+        found = await repository.get_many([uuid.uuid4()])
         await engine.dispose()
         return len(found)
 

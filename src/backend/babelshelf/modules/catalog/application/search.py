@@ -126,4 +126,5 @@ class CatalogService:
 
 
 def _cache_key(raw: str) -> str:
-    return "catalog:search:" + hashlib.sha256(raw.encode()).hexdigest()
+    # v3: у кеші лежать збережені видання, а не відповіді джерел.
+    return "catalog:search:v3:" + hashlib.sha256(raw.encode()).hexdigest()

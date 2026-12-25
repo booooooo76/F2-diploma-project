@@ -75,7 +75,7 @@ class TokenBucketLimiter:
             if policy.fail_open:
                 logger.warning("Rate limiter unavailable, request allowed: %s", policy.name)
                 return
-            raise ProblemError(503, "Service Unavailable") from None
+            raise ProblemError(503, "Service Unavailable", headers={"Retry-After": "5"}) from None
         if not allowed:
             retry_after = max(1, math.ceil(int(retry_ms) / 1000))
             raise ProblemError(429, "Too Many Requests", headers={"Retry-After": str(retry_after)})

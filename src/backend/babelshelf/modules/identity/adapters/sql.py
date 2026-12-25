@@ -8,12 +8,11 @@ ORM: модуль працює з власними dataclass-сутностям�
 import ipaddress
 import uuid
 from datetime import datetime
-from types import TracebackType
-from typing import Any, Self
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql as pg
-from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from babelshelf.modules.identity.application.ports import RequestMeta
 from babelshelf.modules.identity.domain.model import (
@@ -23,6 +22,7 @@ from babelshelf.modules.identity.domain.model import (
     Tone,
     User,
 )
+from babelshelf.shared.database import ModuleUnitOfWork
 
 metadata = sa.MetaData(schema="identity")
 
@@ -286,49 +286,12 @@ def _valid_ip(value: str | None) -> str | None:
         return None
 
 
-class SqlIdentityUnitOfWork:
-    """Unit of Work: одне з’єднання і одна транзакція на сценарій.
-
-    Без виклику ``commit()`` усі зміни відкочуються під час виходу з ``async with``.
-    """
-
+class SqlIdentityUnitOfWork(ModuleUnitOfWork):
     users: SqlUserRepository
     refresh_tokens: SqlRefreshTokenRepository
     auth_events: SqlAuthEventLog
 
-    def __init__(self, engine: AsyncEngine) -> None:
-        self._engine = engine
-        self._conn: AsyncConnection | None = None
-
-    async def __aenter__(self) -> Self:
-        self._conn = await self._engine.connect()
-        await self._conn.begin()
-        self.users = SqlUserRepository(self._conn)
-        self.refresh_tokens = SqlRefreshTokenRepository(self._conn)
-        self.auth_events = SqlAuthEventLog(self._conn)
-        return self
-
-    async def __aexit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        conn = self._connection
-        try:
-            if conn.in_transaction():
-                await conn.rollback()
-        finally:
-            await conn.close()
-            self._conn = None
-
-    async def commit(self) -> None:
-        conn = self._connection
-        await conn.commit()
-        await conn.begin()
-
-    @property
-    def _connection(self) -> AsyncConnection:
-        if self._conn is None:
-            raise RuntimeError("Unit of Work is used outside 'async with'")
-        return self._conn
+    def _bind(self, conn: AsyncConnection) -> None:
+        self.users = SqlUserRepository(conn)
+        self.refresh_tokens = SqlRefreshTokenRepository(conn)
+        self.auth_events = SqlAuthEventLog(conn)

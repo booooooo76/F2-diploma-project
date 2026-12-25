@@ -133,3 +133,70 @@ describe('LoginView', () => {
     expect(wrapper.get('[data-test="error"]').text()).toContain('через 10 хв')
   })
 })
+
+describe('збої сервера і кінець сесії', () => {
+  beforeEach(() => setActivePinia(createPinia()))
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    configureAuth(null)
+  })
+
+  const token = () => json({ accessToken: 't1', tokenType: 'Bearer', expiresIn: 900 })
+
+  async function loggedIn(routes: Record<string, Response[]>) {
+    routeFetch({
+      'POST /api/v1/auth/login': [token()],
+      ...routes,
+      'GET /api/v1/me': [json(user), ...(routes['GET /api/v1/me'] ?? [])],
+    })
+    const auth = useAuthStore()
+    await auth.login('reader@example.com', 'корінці на полиці 2026')
+    return auth
+  }
+
+  it('тимчасова помилка оновлення токена не завершує сесію', async () => {
+    const auth = await loggedIn({
+      'PATCH /api/v1/me': [problem(401)],
+      'POST /api/v1/auth/refresh': [problem(503)],
+    })
+
+    await expect(auth.setTone('ironic')).rejects.toThrow('Error')
+
+    expect(auth.isAuthenticated).toBe(true)
+  })
+
+  it('невдалий вихід не показує, ніби сесію завершено', async () => {
+    const auth = await loggedIn({ 'POST /api/v1/auth/logout': [problem(503), problem(401)] })
+
+    await expect(auth.logout()).rejects.toThrow('Error')
+    expect(auth.isAuthenticated).toBe(true)
+
+    await auth.logout()
+    expect(auth.isAuthenticated).toBe(false)
+  })
+
+  it('restore після збою сервера пробує знову', async () => {
+    routeFetch({
+      'POST /api/v1/auth/refresh': [problem(503), token()],
+      'GET /api/v1/me': [json(user)],
+    })
+    const auth = useAuthStore()
+
+    await auth.restore()
+    expect(auth.isAuthenticated).toBe(false)
+    await auth.restore()
+    expect(auth.isAuthenticated).toBe(true)
+  })
+
+  it('оновлення токена виконується під спільним для вкладок блокуванням', async () => {
+    const request = vi.fn<(name: string, action: () => Promise<unknown>) => Promise<unknown>>(
+      (_: string, action: () => Promise<unknown>) => action(),
+    )
+    vi.stubGlobal('navigator', { locks: { request } })
+    routeFetch({ 'POST /api/v1/auth/refresh': [problem(401)] })
+
+    await useAuthStore().restore()
+
+    expect(request).toHaveBeenCalledWith('babelshelf-refresh', expect.any(Function))
+  })
+})

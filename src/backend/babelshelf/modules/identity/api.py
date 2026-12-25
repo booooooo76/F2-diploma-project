@@ -3,7 +3,7 @@
 Інші модулі імпортують з модуля identity лише цей файл; контракт перевіряє
 import-linter (``lint-imports``). Фасад дає їм три речі:
 
-- ``CurrentUser`` — хто робить запит (ідентифікатор і роль);
+- ``CurrentUser`` — хто робить запит (ідентифікатор, роль, часовий пояс);
 - ``current_user`` — залежність FastAPI, що перевіряє access-токен
   (AuthenticationDependency, розділ 2.3.2) і ліміт 60 запитів/хв на користувача;
 - ``require_role`` — перевірка ролі для маршрутизатора (AuthorizationGuards).
@@ -17,7 +17,9 @@ import-linter (``lint-imports``). Фасад дає їм три речі:
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import date, datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -40,6 +42,11 @@ class CurrentUser:
 
     id: uuid.UUID
     role: Role
+    timezone: str
+    """Часовий пояс IANA: за ним модулі визначають ``local_date`` доменних подій."""
+
+    def local_date(self, moment: datetime) -> date:
+        return moment.astimezone(ZoneInfo(self.timezone)).date()
 
 
 def _unauthorized() -> ProblemError:
@@ -56,11 +63,11 @@ async def current_user(
     try:
         claims = module.tokens.decode(credentials.credentials)
         # Видалений обліковий запис не автентифікується навіть із чинним токеном.
-        await module.service.get_active_user(claims.user_id)
+        user = await module.service.get_active_user(claims.user_id)
     except (InvalidAccessTokenError, UserNotFoundError):
         raise _unauthorized() from None
     await module.limiter.hit(API_PER_USER, str(claims.user_id))
-    return CurrentUser(id=claims.user_id, role=claims.role)
+    return CurrentUser(id=claims.user_id, role=claims.role, timezone=user.timezone)
 
 
 def require_role(role: Role) -> Callable[[CurrentUser], Awaitable[CurrentUser]]:

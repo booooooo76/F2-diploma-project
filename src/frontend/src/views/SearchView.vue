@@ -3,6 +3,8 @@ import { ref } from 'vue'
 
 import { searchEditions, type Edition } from '@/api/catalog'
 import { ApiError } from '@/api/http'
+import AddToLibrary from '@/components/AddToLibrary.vue'
+import EditionInfo from '@/components/EditionInfo.vue'
 
 const query = ref('')
 const results = ref<Edition[] | null>(null)
@@ -63,27 +65,8 @@ async function search() {
     </p>
 
     <ul v-if="results && results.length" class="divide-y divide-stone-200" data-test="results">
-      <li v-for="edition in results" :key="edition.id" class="flex gap-4 py-4">
-        <img
-          v-if="edition.coverUrl"
-          :src="edition.coverUrl"
-          alt=""
-          loading="lazy"
-          referrerpolicy="no-referrer"
-          class="h-24 w-16 flex-none rounded object-cover"
-        />
-        <div v-else class="h-24 w-16 flex-none rounded bg-stone-200" />
-        <div class="space-y-1">
-          <p class="font-medium" data-test="title">{{ edition.title }}</p>
-          <p class="text-sm text-stone-600">
-            {{ edition.authors.join(', ') || 'Автор невідомий' }}
-          </p>
-          <p class="text-xs text-stone-500">
-            <span v-if="edition.pageCount">{{ edition.pageCount }} с.</span>
-            <span v-if="edition.isbn13"> · ISBN {{ edition.isbn13 }}</span>
-            <span v-if="edition.genres.length"> · {{ edition.genres.join(', ') }}</span>
-          </p>
-        </div>
+      <li v-for="edition in results" :key="edition.id">
+        <EditionInfo :edition="edition"><AddToLibrary :edition-id="edition.id" /></EditionInfo>
       </li>
     </ul>
   </section>

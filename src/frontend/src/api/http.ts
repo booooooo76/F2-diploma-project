@@ -47,6 +47,7 @@ export function configureAuth(hooks: AuthHooks | null): void {
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   body?: unknown
+  headers?: Record<string, string>
   /** Додати access-токен і пробувати оновити його на 401. */
   auth?: boolean
 }
@@ -66,7 +67,7 @@ async function send(
   options: RequestOptions,
   token: string | null,
 ): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: 'application/json', ...options.headers }
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   if (token) headers.Authorization = `Bearer ${token}`
   return fetch(`${API_PREFIX}${path}`, {

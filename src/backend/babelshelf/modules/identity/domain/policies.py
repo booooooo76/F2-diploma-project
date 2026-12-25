@@ -1,7 +1,8 @@
 """Правила, що не залежать від інфраструктури: політика паролів і часовий пояс."""
 
 from collections.abc import Container
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from functools import lru_cache
+from zoneinfo import available_timezones
 
 from babelshelf.modules.identity.domain.errors import InvalidTimezoneError, WeakPasswordError
 
@@ -23,10 +24,14 @@ def check_password(password: str, compromised: Container[str]) -> None:
         raise WeakPasswordError("Password appears in a list of compromised passwords")
 
 
+@lru_cache
+def _known_timezones() -> frozenset[str]:
+    # Службові записи бази tz, а не часові пояси місцевості.
+    return frozenset(available_timezones() - {"Factory", "localtime", "posixrules"})
+
+
 def check_timezone(timezone: str) -> None:
-    if not timezone or len(timezone) > 64:
+    """Звіряється з переліком IANA, а не з ``ZoneInfo(timezone)``: для назви групи
+    («Europe») конструктор намагається відкрити каталог і падає з помилкою ОС."""
+    if timezone not in _known_timezones():
         raise InvalidTimezoneError(timezone)
-    try:
-        ZoneInfo(timezone)
-    except (ZoneInfoNotFoundError, ValueError):
-        raise InvalidTimezoneError(timezone) from None

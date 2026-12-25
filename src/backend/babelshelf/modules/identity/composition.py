@@ -19,6 +19,7 @@ from babelshelf.modules.identity.adapters.security import (
 from babelshelf.modules.identity.adapters.sql import SqlIdentityUnitOfWork
 from babelshelf.modules.identity.adapters.throttle import RedisLoginThrottle
 from babelshelf.modules.identity.application.services import IdentityService
+from babelshelf.shared.database import ModuleDatabase
 from babelshelf.shared.rate_limit import TokenBucketLimiter
 
 
@@ -35,8 +36,9 @@ def build_identity(settings: Settings, engine: AsyncEngine, redis: "Redis") -> I
         allow_ephemeral=settings.environment != "production",
     )
     tokens = JwtAccessTokenCodec(signing_key)
+    database = ModuleDatabase(engine, "identity")
     service = IdentityService(
-        uow=lambda: SqlIdentityUnitOfWork(engine),
+        uow=lambda: SqlIdentityUnitOfWork(database),
         hasher=Argon2PasswordHasher(),
         tokens=tokens,
         throttle=RedisLoginThrottle(redis),

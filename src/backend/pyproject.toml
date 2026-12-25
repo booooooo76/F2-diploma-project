@@ -27,6 +27,10 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "import-linter>=2.1",
+    "pyyaml>=6.0.4",
+    "jsonschema>=4.26.0",
+    "types-pyyaml>=6.0.12.20261223",
+    "types-jsonschema>=4.26.0.20261224",
 ]
 
 [build-system]
@@ -47,6 +51,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]  # тестові паролі — не секрети
+"babelshelf/modules/catalog/domain/genres.py" = ["E501"]  # таблиця правил читається рядками
 
 [tool.mypy]
 python_version = "3.11"

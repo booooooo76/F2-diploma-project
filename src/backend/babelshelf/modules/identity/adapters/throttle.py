@@ -32,7 +32,7 @@ class RedisLoginThrottle:
             ttl = await self._redis.ttl(_key("lock", email))
         except RedisError:
             # Fail-closed: без лічильника не можна обмежити перебір паролів.
-            raise ProblemError(503, "Service Unavailable") from None
+            raise ProblemError(503, "Service Unavailable", headers={"Retry-After": "5"}) from None
         if ttl > 0:
             raise LoginLockedError(retry_after_s=int(ttl))
 
@@ -47,7 +47,7 @@ class RedisLoginThrottle:
                 await self._redis.set(_key("lock", email), 1, ex=LOCK_S)
                 await self._redis.delete(fail_key)
         except RedisError:
-            raise ProblemError(503, "Service Unavailable") from None
+            raise ProblemError(503, "Service Unavailable", headers={"Retry-After": "5"}) from None
 
     async def reset(self, email: str) -> None:
         try:

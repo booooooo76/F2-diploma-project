@@ -4,8 +4,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel
+from pydantic import BaseModel
 
 from babelshelf.modules.catalog.application.search import CatalogService
 from babelshelf.modules.catalog.composition import CatalogModule
@@ -16,37 +15,11 @@ from babelshelf.modules.catalog.domain.errors import (
 from babelshelf.modules.catalog.domain.model import (
     MAX_QUERY_LENGTH,
     MIN_QUERY_LENGTH,
-    Edition,
     is_valid_isbn13,
 )
+from babelshelf.modules.catalog.http.schemas import EditionResponse
 from babelshelf.modules.identity.api import CurrentUser, current_user
 from babelshelf.shared.problems import ProblemError
-
-
-class EditionResponse(BaseModel):
-    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
-
-    id: uuid.UUID
-    isbn13: str | None
-    title: str
-    authors: list[str]
-    language: str | None
-    page_count: int | None
-    genres: list[str]
-    cover_url: str | None
-
-    @classmethod
-    def of(cls, e: Edition) -> "EditionResponse":
-        return cls(
-            id=e.id,
-            isbn13=e.isbn13,
-            title=e.title,
-            authors=list(e.authors),
-            language=e.language,
-            page_count=e.page_count,
-            genres=list(e.genres),
-            cover_url=e.cover_url,
-        )
 
 
 class EditionSearchResponse(BaseModel):
@@ -68,7 +41,12 @@ def _invalid(field: str, message: str) -> ProblemError:
     return ProblemError(422, "Validation Failed", errors=[{"field": field, "message": message}])
 
 
-@router.get("", operation_id="searchEditions", response_model=EditionSearchResponse)
+@router.get(
+    "",
+    operation_id="searchEditions",
+    response_model=EditionSearchResponse,
+    response_model_exclude_none=True,
+)
 async def search_editions(
     service: Service,
     _: User,
@@ -94,7 +72,12 @@ async def search_editions(
     return EditionSearchResponse(items=[EditionResponse.of(e) for e in found[:limit]])
 
 
-@router.get("/{edition_id}", operation_id="getEdition", response_model=EditionResponse)
+@router.get(
+    "/{edition_id}",
+    operation_id="getEdition",
+    response_model=EditionResponse,
+    response_model_exclude_none=True,
+)
 async def get_edition(edition_id: uuid.UUID, service: Service, _: User) -> EditionResponse:
     try:
         return EditionResponse.of(await service.get(edition_id))

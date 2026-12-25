@@ -4,13 +4,14 @@ import { apiRequest } from './http'
 
 export interface Edition {
   id: string
-  isbn13: string | null
+  /** Поле без значення сервер не надсилає. */
+  isbn13?: string
   title: string
   authors: string[]
-  language: string | null
-  pageCount: number | null
+  language?: string
+  pageCount?: number
   genres: string[]
-  coverUrl: string | null
+  coverUrl?: string
 }
 
 /** Рядок схожий на ISBN-13 (дефіси й пробіли дозволено)? Тоді шукаємо за ISBN. */

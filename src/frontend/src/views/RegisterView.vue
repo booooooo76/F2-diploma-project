@@ -37,8 +37,10 @@ async function submit(email: string, password: string) {
       @submit="submit"
     />
     <p class="text-xs text-stone-500">
-      Натискаючи кнопку, ви підтверджуєте ознайомлення з повідомленням про обробку персональних
-      даних.
+      Натискаючи кнопку, ви підтверджуєте ознайомлення з
+      <RouterLink to="/privacy" class="underline" data-test="privacy"
+        >повідомленням про обробку персональних даних</RouterLink
+      >.
     </p>
     <p class="text-sm text-stone-600">
       Уже є обліковий запис? <RouterLink to="/login" class="underline">Увійти</RouterLink>

@@ -11,7 +11,20 @@ import { computed, ref } from 'vue'
 
 import * as authApi from '@/api/auth'
 import type { Tone, User } from '@/api/auth'
-import { configureAuth } from '@/api/http'
+import { ApiError, configureAuth } from '@/api/http'
+
+/**
+ * Вкладки мають спільну cookie, а refresh-токен одноразовий: два одночасні оновлення
+ * сервер сприйняв би за крадіжку токена і завершив би сесію. Web Locks ставить їх у чергу.
+ */
+function exclusive<T>(action: () => Promise<T>): Promise<T> {
+  const locks = (navigator as Partial<Navigator>).locks
+  return locks ? locks.request('babelshelf-refresh', action) : action()
+}
+
+function isUnauthorized(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401
+}
 
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
@@ -23,10 +36,11 @@ export const useAuthStore = defineStore('auth', () => {
 
   /** Одне оновлення на всі паралельні запити, що одночасно отримали 401. */
   function refreshToken(): Promise<string | null> {
-    refreshInFlight ??= authApi
-      .refresh()
+    refreshInFlight ??= exclusive(authApi.refresh)
       .then((token) => (accessToken.value = token.accessToken))
-      .catch(() => {
+      .catch((error: unknown) => {
+        // Збій мережі чи сервера не завершує сесію: про її кінець каже лише 401.
+        if (!isUnauthorized(error)) throw error
         accessToken.value = null
         user.value = null
         return null
@@ -49,26 +63,26 @@ export const useAuthStore = defineStore('auth', () => {
     await login(email, password)
   }
 
-  /** Відновити сесію після перезавантаження сторінки (викликається один раз). */
+  /** Відновити сесію після перезавантаження сторінки; після збою — ще раз на наступному переході. */
   async function restore(): Promise<void> {
     if (restored.value) return
-    restored.value = true
-    if (await refreshToken()) {
-      try {
-        user.value = await authApi.getMe()
-      } catch {
-        accessToken.value = null
-      }
+    try {
+      if (await refreshToken()) user.value = await authApi.getMe()
+      restored.value = true
+    } catch {
+      accessToken.value = null
     }
   }
 
   async function logout(): Promise<void> {
     try {
       await authApi.logout()
-    } finally {
-      accessToken.value = null
-      user.value = null
+    } catch (error) {
+      // 401 — сесії вже немає. Інший збій не ховаємо: cookie лишилась чинною.
+      if (!isUnauthorized(error)) throw error
     }
+    accessToken.value = null
+    user.value = null
   }
 
   async function setTone(tone: Tone): Promise<void> {
