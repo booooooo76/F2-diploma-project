@@ -1,5 +1,5 @@
 """Публічний фасад модуля reading.
 
-Інші модулі імпортують з модуля reading лише цей файл; контракт перевіряє
-import-linter (``lint-imports``).
+Інші модулі поки не звертаються до reading: gamification отримує його дані
+подіями ``reading_session_logged``.
 """

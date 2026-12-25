@@ -15,8 +15,11 @@ from babelshelf.modules.catalog.composition import build_catalog
 from babelshelf.modules.catalog.http.router import router as catalog_router
 from babelshelf.modules.identity.composition import build_identity
 from babelshelf.modules.identity.http.router import auth_router, me_router
+from babelshelf.modules.library.api import LibraryFacade
 from babelshelf.modules.library.composition import build_library
 from babelshelf.modules.library.http.router import router as library_router
+from babelshelf.modules.reading.composition import build_reading
+from babelshelf.modules.reading.http.router import router as reading_router
 from babelshelf.shared.infrastructure import (
     Probe,
     create_engine,
@@ -48,7 +51,10 @@ def create_app(
         app.state.redis = redis
         app.state.identity = build_identity(settings, engine, redis)
         app.state.catalog = build_catalog(settings, engine, redis)
-        app.state.library = build_library(engine, redis, CatalogFacade(app.state.catalog))
+        catalog = CatalogFacade(app.state.catalog)
+        app.state.library = build_library(engine, redis, catalog)
+        library = LibraryFacade(app.state.library)
+        app.state.reading = build_reading(engine, redis, library, catalog)
         app.state.probes = {
             "postgres": postgres_probe(engine),
             "redis": redis_probe(redis),
@@ -78,5 +84,6 @@ def create_app(
     api.include_router(me_router)
     api.include_router(catalog_router)
     api.include_router(library_router)
+    api.include_router(reading_router)
     app.include_router(api)
     return app
