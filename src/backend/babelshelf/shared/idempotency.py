@@ -49,7 +49,8 @@ class IdempotencyGuard:
             )
             stored = None if claimed else await self._redis.get(redis_key)
         except RedisError:
-            # Без Redis запит виконується: від дублікатів захищають унікальні ключі СУБД.
+            # Без Redis запит виконується: від дублікатів захищають унікальні ключі СУБД
+            # (для сесій читання — сам ключ ідемпотентності).
             logger.warning("Idempotency storage unavailable: %s", operation)
             status, body = await action()
             return JSONResponse(body, status_code=status)

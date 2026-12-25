@@ -1,6 +1,7 @@
 """Записи бібліотеки в PostgreSQL (схема ``library``)."""
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 import sqlalchemy as sa
@@ -71,12 +72,13 @@ class SqlLibraryEntryRepository:
         )
         return (await self._conn.execute(stmt)).first() is not None
 
-    async def get(self, owner_id: uuid.UUID, entry_id: uuid.UUID) -> LibraryEntry | None:
-        row = (
-            await self._conn.execute(
-                sa.select(entries).where(entries.c.user_id == owner_id, entries.c.id == entry_id)
-            )
-        ).first()
+    async def get(
+        self, owner_id: uuid.UUID, entry_id: uuid.UUID, *, for_update: bool = False
+    ) -> LibraryEntry | None:
+        stmt = sa.select(entries).where(entries.c.user_id == owner_id, entries.c.id == entry_id)
+        if for_update:
+            stmt = stmt.with_for_update()
+        row = (await self._conn.execute(stmt)).first()
         return _to_entry(row) if row else None
 
     async def save(self, entry: LibraryEntry, expected_version: int) -> bool:
@@ -114,6 +116,19 @@ class SqlLibraryEntryRepository:
             .offset(offset)
         )
         return [_to_entry(row) for row in rows], int(total or 0)
+
+    async def count_finished(self, owner_id: uuid.UUID, start: datetime, end: datetime) -> int:
+        count = await self._conn.scalar(
+            sa.select(sa.func.count())
+            .select_from(entries)
+            .where(
+                entries.c.user_id == owner_id,
+                entries.c.status == EntryStatus.FINISHED,
+                entries.c.finished_at >= start,
+                entries.c.finished_at < end,
+            )
+        )
+        return int(count or 0)
 
 
 class SqlLibraryUnitOfWork(ModuleUnitOfWork):

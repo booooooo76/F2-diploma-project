@@ -428,6 +428,7 @@ paths:
               schema: { $ref: '#/components/schemas/ReadingSession' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
@@ -444,7 +445,7 @@ paths:
           schema: { type: string, enum: [day, week, month, year] }
         - name: date
           in: query
-          description: Дата в межах періоду; за замовчуванням — поточна дата в часовому поясі користувача
+          description: Дата в межах періоду; за замовчуванням — поточна дата в часовому поясі користувача; допустимі дати — від 2000-01-01 до 2100-12-31
           schema: { type: string, format: date }
       responses:
         '200':
@@ -1012,10 +1013,10 @@ components:
       required: [libraryEntryId, sessionDate, durationMin, pageFrom, pageTo]
       properties:
         libraryEntryId: { type: string, format: uuid }
-        sessionDate: { type: string, format: date }
+        sessionDate: { type: string, format: date, description: 'Від 7 днів тому до поточної дати в часовому поясі користувача' }
         durationMin: { type: integer, minimum: 1, maximum: 1440 }
         pageFrom: { type: integer, minimum: 1, maximum: 10000 }
-        pageTo: { type: integer, minimum: 1, maximum: 10000, description: 'Не менше pageFrom' }
+        pageTo: { type: integer, minimum: 1, maximum: 10000, description: 'Не менше pageFrom і не більше ніж у 1,5 раза від кількості сторінок видання' }
       additionalProperties: false
     ReadingSession:
       type: object
